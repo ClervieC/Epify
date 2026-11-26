@@ -25,6 +25,7 @@ import { useActivityUnseen } from "../../context/ActivityContext";
 import { useMountIn, useGrowIn } from "../../lib/animations";
 import { Avatar } from "../../components/Avatar";
 import { EmptyState } from "../../components/EmptyState";
+import { SkeletonListRows } from "../../components/Skeleton";
 import { UserRow } from "../../components/UserRow";
 import { FollowButton } from "../../components/FollowButton";
 
@@ -703,7 +704,7 @@ export default function ActivityScreen() {
 
       {tab === "activity" ? (
         loading ? (
-          <ActivityIndicator color={colors.black} style={{ marginTop: 24 }} />
+          <SkeletonListRows count={7} />
         ) : items.length === 0 ? (
           <EmptyState
             icon="pulse-outline"
@@ -757,7 +758,7 @@ export default function ActivityScreen() {
 
           {userQuery.trim() ? (
             userSearching && userSearchResults.length === 0 ? (
-              <ActivityIndicator color={colors.black} style={{ marginTop: 24 }} />
+              <SkeletonListRows count={5} />
             ) : (
               <FlatList
                 data={userSearchResults}
@@ -784,7 +785,7 @@ export default function ActivityScreen() {
               />
             )
           ) : suggested === null ? (
-            <ActivityIndicator color={colors.black} style={{ marginTop: 24 }} />
+            <SkeletonListRows count={6} />
           ) : suggested.length === 0 ? (
             <EmptyState icon="people-outline" title={t.activity.suggestedEmpty} />
           ) : (

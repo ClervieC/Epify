@@ -9,6 +9,7 @@ import { useColors, radius, type, Colors } from "../../lib/theme";
 import { useLanguage } from "../../lib/i18n";
 import { EmptyState } from "../../components/EmptyState";
 import { useGoBack } from "../../lib/useGoBack";
+import { SkeletonStats } from "../../components/Skeleton";
 
 // Cached stats older than this get silently recomputed in the background on
 // open (see fetchCachedShowStats/saveShowStats in lib/showStats.ts) — fresh
@@ -120,7 +121,7 @@ export default function ShowStatsScreen() {
       )}
 
       {!stats ? (
-        <ActivityIndicator color={colors.black} style={{ marginTop: 24 }} />
+        <SkeletonStats />
       ) : !hasAnyHistory ? (
         <EmptyState icon="stats-chart-outline" title={t.showStats.noHistory} />
       ) : !hasCurrentTabHistory ? (

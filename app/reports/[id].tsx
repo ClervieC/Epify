@@ -20,6 +20,7 @@ import { shortDate } from "../../lib/dates";
 import { Pill } from "../../components/Pill";
 import { useGoBack } from "../../lib/useGoBack";
 import { enterToSubmit } from "../../lib/enterToSubmit";
+import { SkeletonThread } from "../../components/Skeleton";
 
 // One bubble in the conversation — either the legacy single admin_reply (a
 // report answered before this threaded view existed, shown as a synthetic
@@ -122,7 +123,7 @@ export default function ReportDetailScreen() {
       </View>
 
       {loading ? (
-        <ActivityIndicator color={colors.black} style={{ marginTop: 24 }} />
+        <SkeletonThread />
       ) : !report ? (
         <Text style={styles.notFound}>{t.report.notFound}</Text>
       ) : (

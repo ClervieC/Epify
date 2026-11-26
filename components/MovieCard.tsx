@@ -2,7 +2,7 @@ import { memo, useEffect, useMemo, useState } from "react";
 import { View, Text, Pressable, Animated, StyleSheet } from "react-native";
 import { Image } from "expo-image";
 import { useRouter } from "expo-router";
-import { useColors, radius, type, hueForTitle, Colors } from "../lib/theme";
+import { useColors, radius, type, hueForTitle, dropShadow, Colors } from "../lib/theme";
 import { useLanguage } from "../lib/i18n";
 import { useScalePress, useMountIn } from "../lib/animations";
 import { searchMovie, posterUrl } from "../lib/tmdb";
@@ -106,10 +106,13 @@ export const MovieCard = memo(function MovieCard({
   if (layout === "row") {
     return (
       <Pressable style={styles.rowCard} onPressIn={onPressIn} onPressOut={onPressOut} onPress={() => router.push(`/movie/${id}`)}>
+        {/* Same card as the Shows tab's EpisodeRow: surface background, the
+            poster flush against the left edge at full height, text, then
+            the check on the right. */}
         <Animated.View style={[styles.rowInner, { opacity: mountIn.opacity, transform: [...mountIn.transform, { scale }] }]}>
-          <View style={[styles.image, styles.rowImage]}>
+          <View style={styles.rowThumb}>
             {poster ? (
-              <Image source={{ uri: poster }} style={styles.posterImage} contentFit="cover" />
+              <Image source={{ uri: poster }} style={styles.rowThumbImage} contentFit="cover" />
             ) : (
               <Text style={styles.rowPlaceholderText}>{title[0]?.toUpperCase()}</Text>
             )}
@@ -117,13 +120,13 @@ export const MovieCard = memo(function MovieCard({
           <View style={styles.rowText}>
             <Text style={styles.rowName} numberOfLines={2}>
               {title}
-              {year ? ` (${year})` : ""}
             </Text>
-            <Text style={styles.subtitle} numberOfLines={1}>
+            {year ? <Text style={styles.rowYear}>{year}</Text> : null}
+            <Text style={styles.rowSubtitle} numberOfLines={1}>
               {t.movies.watchedOn(watchedDate)}
             </Text>
           </View>
-          {check}
+          <View style={styles.rowCheck}>{check}</View>
         </Animated.View>
       </Pressable>
     );
@@ -190,10 +193,27 @@ function createStyles(colors: Colors, hue: string) {
     name: { color: colors.text, fontSize: type.bodySm, fontWeight: "700", lineHeight: 17 },
     subtitle: { color: colors.textMuted, fontSize: type.micro, marginTop: 2 },
     rowCard: { flex: 1, minWidth: 0 },
-    rowInner: { flexDirection: "row", alignItems: "center", gap: 12 },
-    rowImage: { width: 48 },
-    rowPlaceholderText: { color: hue, fontSize: type.subtitle, fontWeight: "800" },
-    rowText: { flex: 1, minWidth: 0 },
-    rowName: { color: colors.text, fontSize: type.body, fontWeight: "700" },
+    rowInner: {
+      flexDirection: "row",
+      minHeight: 104,
+      backgroundColor: colors.surface,
+      borderRadius: radius.md,
+      overflow: "hidden",
+      ...dropShadow({ opacity: 0.06, radius: 6, offsetY: 2, elevation: 1 }),
+    },
+    rowThumb: {
+      width: 74,
+      alignSelf: "stretch",
+      backgroundColor: `${hue}1f`,
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    rowThumbImage: { position: "absolute", top: 0, left: 0, right: 0, bottom: 0 },
+    rowPlaceholderText: { color: hue, fontSize: type.title, fontWeight: "800" },
+    rowText: { flex: 1, minWidth: 0, padding: 12, gap: 2, justifyContent: "center" },
+    rowName: { color: colors.text, fontSize: type.body, fontWeight: "800" },
+    rowYear: { color: colors.accent, fontSize: 13, fontWeight: "800" },
+    rowSubtitle: { color: colors.textMuted, fontSize: 12, marginTop: 2 },
+    rowCheck: { justifyContent: "center", paddingRight: 14 },
   });
 }

@@ -1,5 +1,5 @@
 import { useCallback, useMemo, useState } from "react";
-import { View, Text, FlatList, Pressable, ActivityIndicator, StyleSheet } from "react-native";
+import { View, Text, FlatList, Pressable, StyleSheet } from "react-native";
 import { useRouter, useFocusEffect } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import { Image } from "expo-image";
@@ -13,6 +13,7 @@ import { Avatar } from "../components/Avatar";
 import { EmptyState } from "../components/EmptyState";
 import { useGoBack } from "../lib/useGoBack";
 import { episodeCode } from "../lib/share";
+import { SkeletonListRows } from "../components/Skeleton";
 
 export default function NotificationsScreen() {
   const router = useRouter();
@@ -107,7 +108,7 @@ export default function NotificationsScreen() {
       </View>
 
       {loading ? (
-        <ActivityIndicator color={colors.black} style={{ marginTop: 24 }} />
+        <SkeletonListRows count={8} />
       ) : (
         <FlatList
           data={notifications}

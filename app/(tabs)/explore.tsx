@@ -7,7 +7,6 @@ import {
   Pressable,
   Animated,
   StyleSheet,
-  ActivityIndicator,
 } from "react-native";
 import { Image } from "expo-image";
 import { Ionicons } from "@expo/vector-icons";
@@ -53,6 +52,7 @@ import { EmptyState } from "../../components/EmptyState";
 import { UserRow } from "../../components/UserRow";
 import { FollowButton } from "../../components/FollowButton";
 import { HorizontalScrollRow } from "../../components/HorizontalScrollRow";
+import { SkeletonListRows, SkeletonPosterRows } from "../../components/Skeleton";
 import { alert } from "../../lib/alert";
 
 type ExploreTab = "shows" | "movies";
@@ -582,7 +582,7 @@ export default function ExploreScreen() {
         <ScrollView ref={scrollRef} showsVerticalScrollIndicator={false} contentContainerStyle={styles.searchScroll}>
           {searchResults.length === 0 && movieSearchResults.length === 0 && userSearchResults.length === 0 ? (
             searching ? (
-              <ActivityIndicator color={colors.black} style={{ marginTop: 24 }} />
+              <SkeletonListRows count={7} thumb="poster" thumbSize={40} style={{ paddingHorizontal: 16 }} />
             ) : (
               <EmptyState icon="search-outline" title={t.explore.noResults(query)} />
             )
@@ -662,7 +662,7 @@ export default function ExploreScreen() {
         >
           {renderProviders("tv")}
           {showCategories.length === 0 ? (
-            <ActivityIndicator color={colors.black} style={{ marginTop: 24 }} />
+            <SkeletonPosterRows />
           ) : (
             showCategories.map((category) => (
               <View key={category.key} style={styles.categorySection}>
@@ -706,7 +706,7 @@ export default function ExploreScreen() {
         >
           {renderProviders("movie")}
           {movieCategories.length === 0 ? (
-            <ActivityIndicator color={colors.black} style={{ marginTop: 24 }} />
+            <SkeletonPosterRows />
           ) : (
             movieCategories.map((category) => (
               <View key={category.key} style={styles.categorySection}>

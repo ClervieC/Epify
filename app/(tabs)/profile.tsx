@@ -80,6 +80,7 @@ import { Avatar } from "../../components/Avatar";
 import { AvatarCropper } from "../../components/AvatarCropper";
 import { ChoiceDialog } from "../../components/ChoiceDialog";
 import { EmptyState } from "../../components/EmptyState";
+import { SkeletonProfileBody } from "../../components/Skeleton";
 
 // TMDB runtime per movie isn't fetched in bulk here (that's up to 700+ calls
 // just for a stat), so movies stay a flat feature-length estimate — unlike
@@ -170,6 +171,10 @@ export default function ProfileScreen() {
   // store alongside the crop (null when re-cropping the stored one).
   const [cropSource, setCropSource] = useState<{ uri: string; original: PickedImageFile | null } | null>(null);
   const [streakData, setStreakData] = useState<StreakData | null>(null);
+  // False until the screen has real numbers to show (the on-disk snapshot or
+  // the first live load) — skeleton until then instead of a profile full of
+  // zeros and empty shelves.
+  const [dataReady, setDataReady] = useState(false);
   const [hasAdminAlerts, setHasAdminAlerts] = useState(false);
   const { unreadCount, refresh: refreshNotifications } = useNotifications();
   const announceBadges = useBadgeUnlockToast();
@@ -211,6 +216,7 @@ export default function ProfileScreen() {
     let active = true;
     loadProfileSnapshot().then((snapshot) => {
       if (!active || !snapshot) return;
+      setDataReady(true);
       setShows(snapshot.shows);
       setMovies(snapshot.movies);
       setFavoriteMovies(snapshot.favoriteMovies);
@@ -290,7 +296,10 @@ export default function ProfileScreen() {
         setEpisodeCount(episodeCount);
         // Null = the RPC failed; keep the snapshot's value instead of 0.
         if (watchMinutes != null) setWatchMinutes(watchMinutes);
+        setDataReady(true);
       },
+      // Show whatever we have rather than skeletons forever.
+      () => setDataReady(true),
     );
     fetchMyProfile().then((p) => {
       if (!stillCurrent()) return;
@@ -615,6 +624,10 @@ export default function ProfileScreen() {
           </Pressable>
         </Animated.View>
 
+        {!dataReady ? (
+          <SkeletonProfileBody />
+        ) : (
+        <>
         {profile && (
           <View style={styles.followRow}>
             <Pressable
@@ -1129,6 +1142,8 @@ export default function ProfileScreen() {
                 );
               })}
         </View>
+        </>
+        )}
       </ScrollView>
 
       <Sheet visible={photoMenuOpen} onClose={() => setPhotoMenuOpen(false)}>

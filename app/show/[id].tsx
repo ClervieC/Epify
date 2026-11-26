@@ -20,6 +20,7 @@ import Reanimated from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { getShow, getShowCast, getShowEpisodes, CastMember, TVMazeShow, TVMazeEpisode } from "../../lib/tvmaze";
 import { getCachedEpisodes, getCachedShow, getCachedWatchedEpisodes, peekShowData } from "../../lib/showDataCache";
+import { SkeletonShowDetail } from "../../components/Skeleton";
 import {
   findTmdbTvFromTvdbId,
   findTvmazeShowFromTmdbTv,
@@ -839,12 +840,13 @@ export default function ShowDetailScreen() {
 
   if (loading || !show) {
     return (
-      <View style={styles.center}>
+      <View style={styles.loadingScreen}>
         {/* Without this, a slow fetch (or one queued behind other TVmaze
             traffic — see lib/tvmaze.ts's rate-limit queue) left the screen
             with nothing tappable at all until it resolved. Same position as
             the real header's back button below, just styled for a plain
             background instead of sitting over the hero image. */}
+        <SkeletonShowDetail />
         <Pressable
           style={[styles.loadingBackBtn, { top: 16 + insets.top }]}
           onPress={goBack}
@@ -853,7 +855,6 @@ export default function ShowDetailScreen() {
         >
           <Ionicons name="chevron-down" size={22} color={colors.text} />
         </Pressable>
-        <ActivityIndicator color={colors.black} />
       </View>
     );
   }
@@ -1562,6 +1563,7 @@ function createStyles(colors: Colors) {
   screen: { flex: 1 },
   container: { flex: 1, backgroundColor: colors.background },
   center: { flex: 1, alignItems: "center", justifyContent: "center", backgroundColor: colors.background },
+  loadingScreen: { flex: 1, backgroundColor: colors.background },
   loadingBackBtn: {
     position: "absolute",
     top: 16,

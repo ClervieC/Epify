@@ -1,5 +1,5 @@
 import { useCallback, useMemo, useState } from "react";
-import { View, Text, FlatList, Pressable, ActivityIndicator, StyleSheet } from "react-native";
+import { View, Text, FlatList, Pressable, StyleSheet } from "react-native";
 import { useLocalSearchParams, useRouter, useFocusEffect } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import { useColors, type, Colors } from "../../lib/theme";
@@ -9,6 +9,7 @@ import { fetchProfiles, Profile } from "../../lib/profiles";
 import { UserRow } from "../../components/UserRow";
 import { EmptyState } from "../../components/EmptyState";
 import { useGoBack } from "../../lib/useGoBack";
+import { SkeletonListRows } from "../../components/Skeleton";
 
 export default function ConnectionsScreen() {
   const { id, type } = useLocalSearchParams<{ id: string; type: "followers" | "following" }>();
@@ -51,7 +52,7 @@ export default function ConnectionsScreen() {
       </View>
 
       {loading ? (
-        <ActivityIndicator color={colors.black} style={{ marginTop: 24 }} />
+        <SkeletonListRows count={8} />
       ) : (
         <FlatList
           data={profiles}

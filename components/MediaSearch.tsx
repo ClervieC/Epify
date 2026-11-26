@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { View, Text, TextInput, Pressable, ActivityIndicator, StyleSheet } from "react-native";
+import { View, Text, TextInput, Pressable, StyleSheet } from "react-native";
 import { Image } from "expo-image";
 import { Ionicons } from "@expo/vector-icons";
 import { useColors, radius, type, Colors } from "../lib/theme";
 import { useLanguage } from "../lib/i18n";
 import { searchShows, TVMazeShow } from "../lib/tvmaze";
 import { searchMovies, posterUrl, TMDBSearchResult } from "../lib/tmdb";
+import { SkeletonListRows } from "./Skeleton";
 
 interface MediaSearchProps {
   onPickShow: (show: TVMazeShow) => void;
@@ -118,7 +119,7 @@ export function MediaSearch({ onPickShow, onPickMovie, disabled, existingShowIds
       </View>
 
       {searching && shows.length === 0 && movies.length === 0 ? (
-        <ActivityIndicator color={colors.textMuted} style={{ marginVertical: 16 }} />
+        <SkeletonListRows count={4} thumb="poster" thumbSize={36} style={{ paddingVertical: 12 }} />
       ) : noResults ? (
         <Text style={styles.empty}>{t.explore.noResults(query.trim())}</Text>
       ) : (

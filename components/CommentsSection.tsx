@@ -9,6 +9,7 @@ import { Profile } from "../lib/profiles";
 import { Avatar } from "./Avatar";
 import { EmptyState } from "./EmptyState";
 import { ReportModal } from "./ReportModal";
+import { SkeletonListRows } from "./Skeleton";
 
 // Structural rather than importing lib/comments.ts's EnrichedComment directly
 // — lib/movieComments.ts's EnrichedMovieComment has a different target key
@@ -164,7 +165,7 @@ export function CommentsSection({
       {composer(t.comments.placeholder)}
 
       {loading ? (
-        <ActivityIndicator color={colors.textFaint} style={{ marginTop: 16 }} />
+        <SkeletonListRows count={3} thumbSize={32} style={{ paddingTop: 16 }} />
       ) : comments.length === 0 ? (
         <EmptyState icon="chatbubble-outline" title={t.comments.empty} />
       ) : (

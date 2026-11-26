@@ -18,6 +18,7 @@ import { alert } from "../../lib/alert";
 import { Pill } from "../../components/Pill";
 import { useGoBack } from "../../lib/useGoBack";
 import { enterToSubmit } from "../../lib/enterToSubmit";
+import { SkeletonThread } from "../../components/Skeleton";
 
 interface ThreadItem {
   key: string;
@@ -124,7 +125,7 @@ export default function SupportTicketScreen() {
       </View>
 
       {loading ? (
-        <ActivityIndicator color={colors.black} style={{ marginTop: 24 }} />
+        <SkeletonThread />
       ) : !ticket ? (
         <Text style={styles.notFound}>{t.support.notFound}</Text>
       ) : (

@@ -41,6 +41,7 @@ import { ReportModal } from "../../components/ReportModal";
 import { Sheet } from "../../components/Sheet";
 import { ChoiceDialog } from "../../components/ChoiceDialog";
 import { HorizontalScrollRow } from "../../components/HorizontalScrollRow";
+import { SkeletonRoomDetail } from "../../components/Skeleton";
 import { useGoBack } from "../../lib/useGoBack";
 
 export default function RoomDetailScreen() {
@@ -283,7 +284,18 @@ export default function RoomDetailScreen() {
     if (room) fetchRoomShowsProgress(room).then(setShowsProgress);
   }
 
-  if (!room) return <View style={styles.container} />;
+  if (!room) {
+    return (
+      <View style={styles.container}>
+        <View style={styles.header}>
+          <Pressable onPress={goBack} hitSlop={10} accessibilityRole="button" accessibilityLabel="Back">
+            <Ionicons name="chevron-back" size={24} color={colors.text} />
+          </Pressable>
+        </View>
+        <SkeletonRoomDetail />
+      </View>
+    );
+  }
 
   const isOwner = myUserId === room.owner_id;
   const accepted = room.members.filter((m) => m.status === "accepted");

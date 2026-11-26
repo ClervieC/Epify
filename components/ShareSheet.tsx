@@ -15,6 +15,7 @@ import {
 } from "../lib/share";
 import { Sheet } from "./Sheet";
 import { Avatar } from "./Avatar";
+import { SkeletonAvatarStrip } from "./Skeleton";
 
 interface ShareSheetProps {
   visible: boolean;
@@ -141,7 +142,7 @@ function ShareSheetContent({ target, onClose }: { target: ShareTarget; onClose: 
       <Text style={styles.sectionLabel}>{t.share.sendToFriends}</Text>
 
       {people === null ? (
-        <ActivityIndicator color={colors.accent} style={{ marginVertical: 16 }} />
+        <SkeletonAvatarStrip />
       ) : people.length === 0 ? (
         <Text style={styles.empty}>{t.share.noFriends}</Text>
       ) : (

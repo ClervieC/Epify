@@ -19,6 +19,7 @@ import { useLanguage } from "../lib/i18n";
 import { useGoBack } from "../lib/useGoBack";
 import { EmptyState } from "../components/EmptyState";
 import { RecapShareCard } from "../components/RecapShareCard";
+import { SkeletonStats } from "../components/Skeleton";
 
 function formatHours(minutes: number): string {
   return Math.round(minutes / 60).toLocaleString();
@@ -233,7 +234,7 @@ export default function RecapScreen() {
       </View>
 
       {loading ? (
-        <ActivityIndicator color={colors.black} style={{ marginTop: 24 }} />
+        <SkeletonStats />
       ) : !hasAnything ? (
         <EmptyState icon="sparkles-outline" title={t.recap.empty(periodLabel)} />
       ) : (

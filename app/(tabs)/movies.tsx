@@ -7,7 +7,6 @@ import {
   FlatList,
   ScrollView,
   StyleSheet,
-  ActivityIndicator,
   useWindowDimensions,
 } from "react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
@@ -33,13 +32,14 @@ import { MovieCard } from "../../components/MovieCard";
 import { EmptyState } from "../../components/EmptyState";
 import { Pill } from "../../components/Pill";
 import { WatchedCheck } from "../../components/WatchedCheck";
+import { SkeletonMovieRowList } from "../../components/Skeleton";
 import {
   UpcomingCalendar,
   CalendarGranularityToggle,
   CalendarItem,
   Granularity as CalendarGranularity,
 } from "../../components/UpcomingCalendar";
-import { useColors, radius, type, hueForTitle, Colors } from "../../lib/theme";
+import { useColors, radius, type, hueForTitle, dropShadow, Colors } from "../../lib/theme";
 import { fetchRoomTagsByContent, RoomTag } from "../../lib/rooms";
 import { useLiveSync } from "../../lib/liveSync";
 import { useLanguage } from "../../lib/i18n";
@@ -74,7 +74,9 @@ const SORT_STORAGE_KEY = "movies_to_watch_sort_asc_v1";
 
 export default function MoviesScreen() {
   const router = useRouter();
-  const [tab, setTab] = useState<MoviesTab>("list");
+  // To Watch first: what you'd actually pick from tonight, rather than the
+  // history of what you've already seen.
+  const [tab, setTab] = useState<MoviesTab>("toWatch");
   const [movies, setMovies] = useState<UserMovie[]>([]);
   const [watchlist, setWatchlist] = useState<UserMovie[]>([]);
   // Holds every watchlist entry cross-referenced against TMDB, regardless of
@@ -466,8 +468,11 @@ export default function MoviesScreen() {
 
   if (!loaded) {
     return (
-      <View style={styles.empty}>
-        <ActivityIndicator color={colors.black} />
+      <View style={styles.container}>
+        <View style={styles.header}>
+          <Text style={styles.title}>{t.movies.title}</Text>
+        </View>
+        <SkeletonMovieRowList />
       </View>
     );
   }
@@ -666,8 +671,8 @@ export default function MoviesScreen() {
 
       <View style={[styles.tabPane, tab !== "toWatch" && styles.tabPaneHidden]}>
         {toWatchList === null ? (
-          <ActivityIndicator color={colors.black} style={{ marginTop: 24 }} />
-        ) : toWatchList.length === 0 ? (
+          <SkeletonMovieRowList />
+        ) :toWatchList.length === 0 ? (
           <View style={styles.empty}>
             <EmptyState
               icon="bookmark-outline"
@@ -692,8 +697,8 @@ export default function MoviesScreen() {
         style={[styles.tabPane, tab !== "upcoming" && styles.tabPaneHidden]}
       >
         {upcomingList === null ? (
-          <ActivityIndicator color={colors.black} style={{ marginTop: 24 }} />
-        ) : upcomingList.length === 0 ? (
+          <SkeletonMovieRowList />
+        ) :upcomingList.length === 0 ? (
           <View style={styles.empty}>
             <EmptyState
               icon="calendar-outline"
@@ -822,7 +827,7 @@ function UpcomingRow({
             </Text>
           </View>
         )}
-        <View style={{ flex: 1 }}>
+        <View style={styles.upcomingText}>
           <Text style={styles.upcomingTitle} numberOfLines={1}>
             {entry.movie.title}
           </Text>
@@ -849,7 +854,9 @@ function UpcomingRow({
             <Text style={styles.upcomingDaysLabel}>{t.episodeRow.days}</Text>
           </View>
         ) : (
-          <WatchedCheck watched={false} onToggle={onMarkWatched} size={26} />
+          <View style={styles.upcomingCheckCol}>
+            <WatchedCheck watched={false} onToggle={onMarkWatched} size={26} />
+          </View>
         )}
       </Animated.View>
     </Pressable>
@@ -934,15 +941,20 @@ function createStyles(colors: Colors) {
       justifyContent: "center",
     },
     upcomingList: { padding: 16 },
+    // Same card as the Shows tab's EpisodeRow (and MovieCard's list
+    // layout): poster flush left at full height, text, then the
+    // check/countdown on the right.
     upcomingRow: {
       flexDirection: "row",
-      alignItems: "center",
-      gap: 12,
+      minHeight: 104,
       backgroundColor: colors.surface,
       borderRadius: radius.md,
-      padding: 10,
-      marginBottom: 10,
+      overflow: "hidden",
+      marginBottom: 12,
+      ...dropShadow({ opacity: 0.06, radius: 6, offsetY: 2, elevation: 1 }),
     },
+    upcomingText: { flex: 1, minWidth: 0, padding: 12, justifyContent: "center" },
+    upcomingCheckCol: { justifyContent: "center", paddingRight: 14 },
     upcomingRowRoom: { borderWidth: 2 },
     roomTag: {
       alignSelf: "flex-start",
@@ -954,9 +966,8 @@ function createStyles(colors: Colors) {
     },
     roomTagText: { color: "#fff", fontSize: type.micro, fontWeight: "800" },
     upcomingPoster: {
-      width: 52,
-      height: 74,
-      borderRadius: radius.sm,
+      width: 74,
+      alignSelf: "stretch",
       backgroundColor: colors.backgroundAlt,
     },
     upcomingPosterPlaceholder: {
@@ -981,7 +992,8 @@ function createStyles(colors: Colors) {
     upcomingDaysCol: {
       alignItems: "center",
       justifyContent: "center",
-      paddingHorizontal: 4,
+      paddingRight: 14,
+      paddingLeft: 4,
     },
     upcomingDaysNumber: {
       fontWeight: "800",

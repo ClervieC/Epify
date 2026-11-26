@@ -13,6 +13,7 @@ import { Pill } from "../../components/Pill";
 import { RoomFormFields, ExpiryChoice, LinkedShowChoice } from "../../components/RoomFormFields";
 import { Sheet } from "../../components/Sheet";
 import { EmptyState } from "../../components/EmptyState";
+import { SkeletonListRows } from "../../components/Skeleton";
 import { useGoBack } from "../../lib/useGoBack";
 import { alert } from "../../lib/alert";
 
@@ -128,6 +129,7 @@ export default function RoomsScreen() {
         </Pressable>
       </View>
 
+      {loading && <SkeletonListRows count={5} thumb="square" thumbSize={48} card />}
       {!loading && (
         <FlatList
           data={rooms}

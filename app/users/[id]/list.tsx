@@ -5,7 +5,6 @@ import {
   FlatList,
   Pressable,
   StyleSheet,
-  ActivityIndicator,
   NativeSyntheticEvent,
   NativeScrollEvent,
   useWindowDimensions,
@@ -36,6 +35,7 @@ import { posterUrl } from "../../../lib/tmdb";
 import { ShowCard } from "../../../components/ShowCard";
 import { EmptyState } from "../../../components/EmptyState";
 import { useGoBack } from "../../../lib/useGoBack";
+import { SkeletonListRows } from "../../../components/Skeleton";
 
 type ListType = "shows" | "favorites" | "movies" | "favoriteMovies" | "paused" | "dropped" | "list";
 
@@ -309,7 +309,7 @@ export default function UserListScreen() {
       </View>
 
       {loading ? (
-        <ActivityIndicator color={colors.accent} style={{ marginTop: 32 }} />
+        <SkeletonListRows count={7} thumb="poster" thumbSize={40} />
       ) : isMovieList ? (
         movies.length === 0 ? (
           <EmptyState icon="film-outline" title={t.profile.noMovies} />

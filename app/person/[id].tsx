@@ -9,6 +9,7 @@ import { useLanguage } from "../../lib/i18n";
 import { alert } from "../../lib/alert";
 import { useGoBack } from "../../lib/useGoBack";
 import { RecommendationsRow, RecommendationItem } from "../../components/RecommendationsRow";
+import { SkeletonPerson } from "../../components/Skeleton";
 
 // An actor's own page — reached by tapping their photo on a show's cast row
 // (app/show/[id].tsx, resolved by name via lib/tmdb.ts's searchPerson first
@@ -97,7 +98,7 @@ export default function PersonScreen() {
       </View>
 
       {loading ? (
-        <ActivityIndicator color={colors.accent} style={{ marginTop: 32 }} />
+        <SkeletonPerson />
       ) : (
         <ScrollView contentContainerStyle={styles.body}>
           <View style={styles.profileRow}>

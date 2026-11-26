@@ -17,6 +17,7 @@ const IMAGE_BASE_URL = "https://image.tmdb.org/t/p";
 const API_KEY = process.env.EXPO_PUBLIC_TMDB_API_KEY;
 const CACHE_PREFIX = "tmdb_cache:";
 const ONE_DAY = 24 * 60 * 60 * 1000;
+const EDGE_FUNCTION_TIMEOUT_MS = 4000;
 
 const memoryCache = new Map<string, { data: unknown; expiresAt: number }>();
 
@@ -156,6 +157,11 @@ async function fetchViaSharedCache<T>(
     const { data, error } = await supabase.functions.invoke<{ payload: T }>("tmdb-cache", {
       headers: { Authorization: `Bearer ${token}` },
       body: { path, ttlMs },
+      // A slow Edge Function (cold start, its Redis backend unreachable…)
+      // used to hold each lookup for the full 15s fetch timeout before
+      // falling back — a long watchlist then spun for minutes. TMDB itself
+      // answers in well under a second, so give up on the function early.
+      timeout: EDGE_FUNCTION_TIMEOUT_MS,
     });
     if (error || !data) return { hit: false };
     return { hit: true, payload: data.payload };
@@ -291,7 +297,7 @@ export async function getMovieDetailsMany(tmdbIds: number[]): Promise<Map<number
   }
 
   // 3. Only what Supabase didn't have: Edge Function, then TMDB directly.
-  await mapWithConcurrency(missing, 4, async (id) => {
+  await mapWithConcurrency(missing, 6, async (id) => {
     const path = `/movie/${id}`;
     try {
       const shared = await fetchViaSharedCache<TMDBMovieDetails>(path, ONE_DAY, true);

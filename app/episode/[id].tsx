@@ -6,7 +6,6 @@ import {
   Pressable,
   Animated,
   StyleSheet,
-  ActivityIndicator,
   Platform,
   useWindowDimensions,
 } from "react-native";
@@ -89,6 +88,7 @@ import {
 import { FEELING_EMOJIS } from "../../lib/feelings";
 import { Pill } from "../../components/Pill";
 import { SWIPE_DISMISS_NATIVE_ID } from "../../lib/swipeDismiss";
+import { SkeletonDetailPage } from "../../components/Skeleton";
 
 const MAX_DOTS = 5;
 const SIDEBAR_WIDTH = 340;
@@ -449,9 +449,7 @@ export default function EpisodeDetailScreen() {
 
   if (loading || episodes.length === 0) {
     return (
-      <View style={styles.center}>
-        <ActivityIndicator color={colors.black} />
-      </View>
+      <SkeletonDetailPage heroHeight={240} />
     );
   }
 

@@ -5,7 +5,6 @@ import {
   Pressable,
   ScrollView,
   Animated,
-  ActivityIndicator,
   StyleSheet,
   useWindowDimensions,
 } from "react-native";
@@ -46,6 +45,7 @@ import { ReportModal } from "../../../components/ReportModal";
 import { Tooltip } from "../../../components/Tooltip";
 import { Pill } from "../../../components/Pill";
 import { useGoBack } from "../../../lib/useGoBack";
+import { SkeletonUserProfile } from "../../../components/Skeleton";
 
 // Matches app/(tabs)/profile.tsx's own constant — same rough estimate used
 // for a logged-in user's own movie watch time, reused here so the two
@@ -284,9 +284,7 @@ export default function UserProfileScreen() {
 
   if (loading || !profile) {
     return (
-      <View style={styles.center}>
-        <ActivityIndicator color={colors.black} />
-      </View>
+      <SkeletonUserProfile />
     );
   }
 

@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { View, Text, Pressable, StyleSheet, ActivityIndicator } from "react-native";
+import { View, Text, Pressable, StyleSheet } from "react-native";
 import { Image } from "expo-image";
 import { Ionicons } from "@expo/vector-icons";
 import { useColors, radius, type, Colors } from "../lib/theme";
@@ -9,6 +9,7 @@ import { TMDBSearchResult } from "../lib/tmdb";
 import { setEpisodeWatched, markEpisodeWatchedForRoom, fetchWatchedEpisodes, incrementRewatch } from "../lib/userShows";
 import { setMovieWatched, markMovieWatchedForRoom } from "../lib/userMovies";
 import { MediaSearch } from "./MediaSearch";
+import { SkeletonEpisodeList } from "./Skeleton";
 
 // Same window as mark_episodes_watched_for_room in supabase/schema.sql: a
 // row marked more recently than this is the same viewing, not a rewatch.
@@ -126,7 +127,7 @@ export function AddWatchTogetherSheet({ roomId, otherMemberUserIds, onAdded, onC
             </Pressable>
           </View>
           {loadingEpisodes ? (
-            <ActivityIndicator color={colors.textMuted} style={{ marginVertical: 16 }} />
+            <SkeletonEpisodeList />
           ) : (
             seasons.map((seasonNum) => {
               const eps = episodes.filter((e) => e.season === seasonNum);

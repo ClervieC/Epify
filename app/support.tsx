@@ -11,6 +11,7 @@ import { Pill } from "../components/Pill";
 import { useGoBack } from "../lib/useGoBack";
 import { enterToSubmit } from "../lib/enterToSubmit";
 import { EmptyState } from "../components/EmptyState";
+import { SkeletonListRows } from "../components/Skeleton";
 
 // A list of the user's own support tickets — each message to the team is
 // its own trackable ticket now (see lib/support.ts's own top comment for
@@ -69,7 +70,7 @@ export default function SupportScreen() {
       </View>
 
       {loading ? (
-        <ActivityIndicator color={colors.black} style={{ marginTop: 24 }} />
+        <SkeletonListRows count={5} thumb="square" thumbSize={40} card />
       ) : tickets.length === 0 ? (
         <View style={styles.emptyWrap}>
           <EmptyState icon="chatbubbles-outline" title={t.support.empty} />

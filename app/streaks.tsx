@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Animated, View, Text, ScrollView, Pressable, ActivityIndicator, StyleSheet } from "react-native";
+import { Animated, View, Text, ScrollView, Pressable, StyleSheet } from "react-native";
 import { useFocusEffect } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
@@ -10,6 +10,7 @@ import { useGoBack } from "../lib/useGoBack";
 import { useMountIn, useScalePress, NATIVE_DRIVER } from "../lib/animations";
 import { alert } from "../lib/alert";
 import { useBadgeUnlockToast } from "../context/BadgeUnlockContext";
+import { SkeletonStats } from "../components/Skeleton";
 
 export default function StreaksScreen() {
   const goBack = useGoBack("/(tabs)/profile");
@@ -67,7 +68,7 @@ export default function StreaksScreen() {
       </View>
 
       {loading || !data ? (
-        <ActivityIndicator color={colors.black} style={{ marginTop: 24 }} />
+        <SkeletonStats />
       ) : (
         <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
           <LinearGradient

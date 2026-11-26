@@ -18,6 +18,7 @@ import { alert } from "../../../lib/alert";
 import { useGoBack } from "../../../lib/useGoBack";
 import { enterToSubmit } from "../../../lib/enterToSubmit";
 import { C } from "../../../lib/adminTheme";
+import { SkeletonThread } from "../../../components/Skeleton";
 
 interface ThreadItem {
   key: string;
@@ -103,8 +104,8 @@ export default function AdminSupportTicketScreen() {
 
   if (loading) {
     return (
-      <View style={styles.center}>
-        <ActivityIndicator color={C.accent} />
+      <View style={{ flex: 1, backgroundColor: C.bg, paddingTop: 56 }}>
+        <SkeletonThread tone={{ block: C.border, card: C.surface }} />
       </View>
     );
   }

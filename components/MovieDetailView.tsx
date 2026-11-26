@@ -1,5 +1,5 @@
 import { ReactNode, useMemo, useState } from "react";
-import { View, Text, ScrollView, Pressable, ActivityIndicator, StyleSheet } from "react-native";
+import { View, Text, ScrollView, Pressable, StyleSheet } from "react-native";
 import { Image } from "expo-image";
 import { Ionicons } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
@@ -23,6 +23,7 @@ import { Tooltip } from "./Tooltip";
 import { WatchInfo } from "./WatchInfo";
 import { RecommendationsRow, RecommendationItem } from "./RecommendationsRow";
 import { SWIPE_DISMISS_NATIVE_ID } from "../lib/swipeDismiss";
+import { SkeletonDetailPage, SkeletonParagraph } from "./Skeleton";
 
 interface MovieDetailViewProps {
   title: string;
@@ -181,7 +182,7 @@ export function MovieDetailView({
               <Text style={styles.overview}>{tmdb.overview}</Text>
             </>
           ) : stillLoadingTmdb ? (
-            <ActivityIndicator color={colors.textFaint} style={styles.overviewLoading} />
+            <SkeletonParagraph lines={4} style={styles.overviewLoading} />
           ) : null}
 
           <WatchInfo trailerUrl={trailerUrl ?? null} providers={watchProviders ?? null} />
@@ -236,7 +237,8 @@ export function MovieDetailLoading({ onBack }: MovieDetailLoadingProps) {
   const colors = useColors();
   const insets = useSafeAreaInsets();
   return (
-    <View style={{ flex: 1, alignItems: "center", justifyContent: "center", backgroundColor: colors.background }}>
+    <View style={{ flex: 1, backgroundColor: colors.background }}>
+      <SkeletonDetailPage heroHeight={320} />
       {onBack && (
         <Pressable
           style={{
@@ -257,7 +259,6 @@ export function MovieDetailLoading({ onBack }: MovieDetailLoadingProps) {
           <Ionicons name="chevron-down" size={22} color={colors.text} />
         </Pressable>
       )}
-      <ActivityIndicator color={colors.black} />
     </View>
   );
 }
@@ -302,7 +303,7 @@ function createStyles(colors: Colors, hue: string) {
     pillRow: { flexDirection: "row", flexWrap: "wrap", gap: 8, marginTop: 12 },
     sectionHeader: { color: colors.text, fontSize: type.subtitle, fontWeight: "800", marginTop: 24, marginBottom: 8 },
     overview: { color: colors.textMuted, fontSize: type.body, lineHeight: 21 },
-    overviewLoading: { marginTop: 24, alignSelf: "flex-start" },
+    overviewLoading: { marginTop: 16 },
     castCard: { width: 84, marginRight: 12 },
     castImage: { width: 84, height: 84, borderRadius: radius.md, backgroundColor: colors.backgroundAlt },
     castImagePlaceholder: { alignItems: "center", justifyContent: "center" },

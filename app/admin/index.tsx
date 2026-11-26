@@ -1,5 +1,5 @@
 import { useCallback, useMemo, useState } from "react";
-import { View, Text, ScrollView, Pressable, StyleSheet, ActivityIndicator, TextInput, Platform } from "react-native";
+import { View, Text, ScrollView, Pressable, StyleSheet, TextInput, Platform } from "react-native";
 import { useFocusEffect, useRouter } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import { useAuth } from "../../context/AuthContext";
@@ -12,6 +12,7 @@ import { shortDate } from "../../lib/dates";
 import { alert } from "../../lib/alert";
 import { useGoBack } from "../../lib/useGoBack";
 import { C } from "../../lib/adminTheme";
+import { SkeletonListRows } from "../../components/Skeleton";
 
 const STATUS_TABS: ReportStatus[] = ["open", "resolved", "dismissed"];
 const SUPPORT_STATUS_TABS: SupportStatus[] = ["open", "resolved"];
@@ -104,8 +105,8 @@ export default function AdminScreen() {
 
   if (authorized === null) {
     return (
-      <View style={[styles.center, { backgroundColor: C.bg }]}>
-        <ActivityIndicator color={C.accent} />
+      <View style={{ flex: 1, backgroundColor: C.bg, paddingTop: 56 }}>
+        <SkeletonListRows count={6} thumb="square" thumbSize={36} card tone={{ block: C.border, card: C.surface }} />
       </View>
     );
   }
@@ -171,7 +172,7 @@ export default function AdminScreen() {
           </View>
 
           {loading ? (
-            <ActivityIndicator color={C.accent} style={{ marginTop: 24 }} />
+            <SkeletonListRows count={6} thumb="square" thumbSize={36} card tone={{ block: C.border, card: C.surface }} />
           ) : reports.length === 0 ? (
             <Text style={styles.empty}>{t.admin.noReports}</Text>
           ) : (
@@ -199,7 +200,7 @@ export default function AdminScreen() {
             />
           </View>
           {usersLoading ? (
-            <ActivityIndicator color={C.accent} style={{ marginTop: 24 }} />
+            <SkeletonListRows count={6} thumb="square" thumbSize={36} card tone={{ block: C.border, card: C.surface }} />
           ) : users.length === 0 ? (
             <Text style={styles.empty}>{t.admin.noUsers}</Text>
           ) : (
@@ -223,7 +224,7 @@ export default function AdminScreen() {
           </View>
 
           {supportLoading ? (
-            <ActivityIndicator color={C.accent} style={{ marginTop: 24 }} />
+            <SkeletonListRows count={6} thumb="square" thumbSize={36} card tone={{ block: C.border, card: C.surface }} />
           ) : supportTickets.length === 0 ? (
             <Text style={styles.empty}>{t.admin.noSupportMessages}</Text>
           ) : (

@@ -78,6 +78,7 @@ import { useBadgeUnlockToast } from "../../context/BadgeUnlockContext";
 import { computeRewatchNext } from "../../lib/rewatch";
 import { useLiveSync } from "../../lib/liveSync";
 import { fetchRoomTagsByContent, RoomTag } from "../../lib/rooms";
+import { SkeletonBlock, SkeletonGroup, SkeletonMovieRowList } from "../../components/Skeleton";
 
 type ViewTab = "list" | "upcoming";
 
@@ -1690,9 +1691,9 @@ export default function ShowsScreen() {
           );
         case "watchNextLoading":
           return (
-            <View style={styles.watchNextLoadingRow}>
-              <ActivityIndicator color={colors.textFaint} />
-            </View>
+            <SkeletonGroup style={styles.watchNextLoadingRow}>
+              <SkeletonBlock height={28} borderRadius={radius.md} />
+            </SkeletonGroup>
           );
         case "watchNextItem":
           // onRewatch matters here now: while the feeling-prompt sheet is open
@@ -2002,7 +2003,7 @@ export default function ShowsScreen() {
       )}
 
       {loading ? (
-        <ActivityIndicator color={colors.black} style={{ marginTop: 24 }} />
+        <SkeletonMovieRowList />
       ) : tab === "list" ? (
         <Animated.View style={{ flex: 1, opacity: contentFade }}>
           <FlatList
