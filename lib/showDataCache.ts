@@ -205,6 +205,21 @@ function createCache<T>(name: string, ttlMs: number, opts: { mustRevalidate?: bo
     }
   }
 
+  // Whatever this device last had for this id — memory, then disk — with no
+  // TTL/mustRevalidate check and never a network call. For painting a screen
+  // instantly while getOrFetch revalidates behind it (see peekShowData).
+  async function peek(id: number): Promise<T | null> {
+    const entry = map.get(id);
+    if (entry) return entry.data;
+    try {
+      const stored = await storage.getItem(storageKey(id));
+      if (stored) return (JSON.parse(stored) as { data: T }).data;
+    } catch {
+      // Corrupt/unavailable — nothing to peek at.
+    }
+    return null;
+  }
+
   // In-memory entries only (what this session has loaded) — for lookups
   // across every cached id, see findShowIdForWatchedRow below.
   function memoryEntries(): [number, T][] {
@@ -218,7 +233,7 @@ function createCache<T>(name: string, ttlMs: number, opts: { mustRevalidate?: bo
     map.clear();
   }
 
-  return { get, set, invalidate, getOrFetch, primeMany, clearMemory, memoryEntries, dropMemory };
+  return { get, set, invalidate, getOrFetch, primeMany, clearMemory, memoryEntries, dropMemory, peek };
 }
 
 // Show metadata and episode lists are effectively static day-to-day, and
@@ -253,6 +268,22 @@ export function getCachedShow(showId: number, fetcher: () => Promise<TVMazeShow>
 // falls through to the placeholder name until the enrich pass fetches it.
 export function peekCachedShow(showId: number): TVMazeShow | null {
   return showInfoCache.get(showId);
+}
+
+// Stale-while-revalidate for the show screen: everything it needs to paint,
+// straight from this device's cache (any age), or null if any piece has
+// never been cached here. The watched list may be a previous session's —
+// the screen's normal load() replaces it with the live one a moment later.
+export async function peekShowData(
+  showId: number
+): Promise<{ show: TVMazeShow; episodes: TVMazeEpisode[]; watched: WatchedEpisode[] } | null> {
+  const [show, episodes, watched] = await Promise.all([
+    showInfoCache.peek(showId),
+    episodesCache.peek(showId),
+    watchedCache.peek(showId),
+  ]);
+  if (!show || !episodes || !watched) return null;
+  return { show, episodes, watched };
 }
 
 export function getCachedEpisodes(showId: number, fetcher: () => Promise<TVMazeEpisode[]>, highPriority = false) {

@@ -2,6 +2,7 @@ import { createAsyncStorage } from "@react-native-async-storage/async-storage";
 import { getCalendars, getLocales } from "expo-localization";
 import { lookupShowByTvdbId, TVMazeShow, Priority } from "./tvmaze";
 import { fetchWithTimeout } from "./fetchTimeout";
+import { mapWithConcurrency } from "./concurrency";
 import { supabase } from "./supabase";
 
 // See the same comment in lib/tvmaze.ts: the package's default export is a
@@ -127,20 +128,25 @@ async function get<T>(path: string, params: Record<string, string> = {}): Promis
 // the way every cache hit was.
 async function fetchViaSharedCache<T>(
   path: string,
-  ttlMs: number
+  ttlMs: number,
+  // getMovieDetailsMany below already read this exact row in its batched
+  // query — no point asking PostgREST the same question again per movie.
+  skipDirectRead = false
 ): Promise<{ hit: true; payload: T } | { hit: false }> {
-  try {
-    const { data: row } = await supabase
-      .from("tmdb_api_cache")
-      .select("payload, fetched_at")
-      .eq("path", path)
-      .maybeSingle();
-    if (row && Date.now() - new Date(row.fetched_at).getTime() < ttlMs) {
-      return { hit: true, payload: row.payload as T };
+  if (!skipDirectRead) {
+    try {
+      const { data: row } = await supabase
+        .from("tmdb_api_cache")
+        .select("payload, fetched_at")
+        .eq("path", path)
+        .maybeSingle();
+      if (row && Date.now() - new Date(row.fetched_at).getTime() < ttlMs) {
+        return { hit: true, payload: row.payload as T };
+      }
+    } catch {
+      // Direct read unavailable — fall through to the Edge Function below,
+      // which does the same check again (Redis-first) as its own fallback.
     }
-  } catch {
-    // Direct read unavailable — fall through to the Edge Function below,
-    // which does the same check again (Redis-first) as its own fallback.
   }
 
   try {
@@ -207,6 +213,97 @@ export function getMovieDetails(tmdbId: number): Promise<TMDBMovieDetails> {
     if (shared.hit) return shared.payload;
     return get<TMDBMovieDetails>(path);
   });
+}
+
+// Movie details for a whole list at once (the Movies tab's To Watch /
+// Upcoming / calendar), Supabase first: this device's own cache, then ONE
+// batched read of the shared tmdb_api_cache table for everything still
+// missing, and only what Supabase doesn't have goes on to the tmdb-cache
+// Edge Function / TMDB itself, a few at a time. Doing getMovieDetails per
+// movie instead meant one PostgREST round trip + one Edge Function call per
+// watchlist entry, which on a long watchlist was slow and failed often.
+// Never throws: a movie that can't be resolved anywhere is simply absent
+// from the returned map (its stale copy, if any, is used instead).
+const BATCH_READ_CHUNK = 100;
+
+export async function getMovieDetailsMany(tmdbIds: number[]): Promise<Map<number, TMDBMovieDetails>> {
+  const result = new Map<number, TMDBMovieDetails>();
+  const stale = new Map<number, TMDBMovieDetails>();
+  const now = Date.now();
+  const ids = [...new Set(tmdbIds)];
+
+  function remember(id: number, data: TMDBMovieDetails, fetchedAt: number) {
+    const entry = { data, expiresAt: fetchedAt + ONE_DAY };
+    memoryCache.set(`movie:${id}`, entry);
+    storage.setItem(CACHE_PREFIX + `movie:${id}`, JSON.stringify(entry)).catch(() => {});
+    result.set(id, data);
+  }
+
+  // 1. This device's cache (memory, then disk).
+  let missing: number[] = [];
+  await Promise.all(
+    ids.map(async (id) => {
+      const key = `movie:${id}`;
+      const mem = memoryCache.get(key);
+      if (mem && mem.expiresAt > now) {
+        result.set(id, mem.data as TMDBMovieDetails);
+        return;
+      }
+      try {
+        const stored = await storage.getItem(CACHE_PREFIX + key);
+        if (stored) {
+          const parsed = JSON.parse(stored) as { data: TMDBMovieDetails; expiresAt: number };
+          if (parsed.expiresAt > now) {
+            memoryCache.set(key, parsed);
+            result.set(id, parsed.data);
+            return;
+          }
+          stale.set(id, parsed.data);
+        }
+      } catch {
+        // Corrupt entry — treat as a miss.
+      }
+      missing.push(id);
+    })
+  );
+
+  // 2. The shared Supabase cache, one query per 100 movies.
+  if (missing.length > 0) {
+    for (let i = 0; i < missing.length; i += BATCH_READ_CHUNK) {
+      const chunk = missing.slice(i, i + BATCH_READ_CHUNK);
+      try {
+        const { data: rows, error } = await supabase
+          .from("tmdb_api_cache")
+          .select("path, payload, fetched_at")
+          .in("path", chunk.map((id) => `/movie/${id}`));
+        if (error || !rows) continue;
+        for (const row of rows as { path: string; payload: TMDBMovieDetails; fetched_at: string }[]) {
+          const id = Number(row.path.slice("/movie/".length));
+          const fetchedAt = new Date(row.fetched_at).getTime();
+          if (now - fetchedAt < ONE_DAY) remember(id, row.payload, fetchedAt);
+          else if (!stale.has(id)) stale.set(id, row.payload);
+        }
+      } catch {
+        // Supabase unreachable — everything in this chunk falls through to step 3.
+      }
+    }
+    missing = missing.filter((id) => !result.has(id));
+  }
+
+  // 3. Only what Supabase didn't have: Edge Function, then TMDB directly.
+  await mapWithConcurrency(missing, 4, async (id) => {
+    const path = `/movie/${id}`;
+    try {
+      const shared = await fetchViaSharedCache<TMDBMovieDetails>(path, ONE_DAY, true);
+      const data = shared.hit ? shared.payload : await get<TMDBMovieDetails>(path);
+      remember(id, data, Date.now());
+    } catch {
+      const fallback = stale.get(id);
+      if (fallback) result.set(id, fallback);
+    }
+  });
+
+  return result;
 }
 
 // Network-free variant of getMovieDetails, for lib/streaks.ts's genre badge

@@ -19,7 +19,7 @@ import { GestureDetector } from "react-native-gesture-handler";
 import Reanimated from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { getShow, getShowCast, getShowEpisodes, CastMember, TVMazeShow, TVMazeEpisode } from "../../lib/tvmaze";
-import { getCachedEpisodes, getCachedShow, getCachedWatchedEpisodes } from "../../lib/showDataCache";
+import { getCachedEpisodes, getCachedShow, getCachedWatchedEpisodes, peekShowData } from "../../lib/showDataCache";
 import {
   findTmdbTvFromTvdbId,
   findTvmazeShowFromTmdbTv,
@@ -169,6 +169,8 @@ export default function ShowDetailScreen() {
   // collapsing a season by hand would keep getting overridden back open on
   // every refocus-triggered reload.
   const initialSeasonSet = useRef(false);
+  // True once this screen has shown real data (cached or live) at least once.
+  const hasPaintedRef = useRef(false);
   const [trailerUrl, setTrailerUrl] = useState<string | null>(null);
   const [watchProviders, setWatchProviders] = useState<WatchProviders | null>(null);
   const [recommendations, setRecommendations] = useState<TMDBTvResult[]>([]);
@@ -192,7 +194,51 @@ export default function ShowDetailScreen() {
   const roomShareToast = useRoomShareToast();
   const { gesture: swipeDownGesture, animatedStyle: swipeDownStyle } = useSwipeDownToDismiss(goBack);
 
-  const load = useCallback(async () => {
+  const applyCoreData = useCallback(
+    (showData: TVMazeShow, episodeData: TVMazeEpisode[], watchedData: WatchedEpisode[]) => {
+      setShow(showData);
+      setEpisodes(episodeData);
+      setWatched(watchedData);
+      // Open the season the viewer has actually reached — the earliest aired
+      // episode they haven't watched yet — rather than always landing
+      // collapsed on Season 1. If every aired episode is already watched
+      // (fully caught up), fall back to the last season instead.
+      if (!initialSeasonSet.current && episodeData.length > 0) {
+        initialSeasonSet.current = true;
+        const watchedIdSet = new Set(watchedData.map((w) => w.tvmaze_episode_id));
+        const now = Date.now();
+        const nextUnwatched = episodeData
+          .filter((e) => !!e.airstamp && new Date(e.airstamp).getTime() <= now && !watchedIdSet.has(e.id))
+          .sort((a, b) => a.season - b.season || a.number - b.number)[0];
+        if (nextUnwatched) {
+          setExpandedSeason(nextUnwatched.season);
+        } else {
+          const lastSeason = Math.max(...episodeData.map((e) => e.season));
+          setExpandedSeason(lastSeason);
+        }
+      }
+    },
+    []
+  );
+
+  // onPainted fires as soon as the screen has something real to show —
+  // usually from this device's cache (peekShowData) before any network call
+  // returns, otherwise once the live data below lands.
+  const load = useCallback(async (onPainted?: () => void) => {
+    // Stale-while-revalidate: the watched list always needs a live Supabase
+    // round trip on first open this session (see showDataCache's
+    // mustRevalidate), and that request could sit behind whatever the app
+    // was loading in the background — so the screen used to spin until a
+    // manual refresh. Paint whatever this device already has right away;
+    // the live fetch below replaces it silently.
+    let painted = false;
+    peekShowData(showId).then((snap) => {
+      if (!snap || painted) return;
+      painted = true;
+      applyCoreData(snap.show, snap.episodes, snap.watched);
+      onPainted?.();
+    });
+
     // "high" priority — this is a direct interactive tap, so a cache miss
     // here should jump ahead of whatever background low-priority batch (Watch
     // List prefetch, Explore's discover resolution) is already queued rather
@@ -206,9 +252,9 @@ export default function ShowDetailScreen() {
       getCachedEpisodes(showId, () => getShowEpisodes(showId, "high"), true),
       getCachedWatchedEpisodes(showId, () => fetchWatchedEpisodes(showId)),
     ]);
-    setShow(showData);
-    setEpisodes(episodeData);
-    setWatched(watchedData);
+    painted = true;
+    applyCoreData(showData, episodeData, watchedData);
+    onPainted?.();
 
     // A show you're not already tracking has no watch progress worth landing
     // on Episodes for — Info (overview, cast) is the more useful default
@@ -229,24 +275,6 @@ export default function ShowDetailScreen() {
     fetchUserShows().then(applyUserShow).catch(() => {});
     if (showWatchActivity) {
       fetchShowWatchersAmongFollowing(showId).then(setWatchersByEpisode).catch(() => {});
-    }
-    // Open the season the viewer has actually reached — the earliest aired
-    // episode they haven't watched yet — rather than always landing
-    // collapsed on Season 1. If every aired episode is already watched
-    // (fully caught up), fall back to the last season instead.
-    if (!initialSeasonSet.current && episodeData.length > 0) {
-      initialSeasonSet.current = true;
-      const watchedIdSet = new Set(watchedData.map((w) => w.tvmaze_episode_id));
-      const now = Date.now();
-      const nextUnwatched = episodeData
-        .filter((e) => !!e.airstamp && new Date(e.airstamp).getTime() <= now && !watchedIdSet.has(e.id))
-        .sort((a, b) => a.season - b.season || a.number - b.number)[0];
-      if (nextUnwatched) {
-        setExpandedSeason(nextUnwatched.season);
-      } else {
-        const lastSeason = Math.max(...episodeData.map((e) => e.season));
-        setExpandedSeason(lastSeason);
-      }
     }
     // Cast only ever shows on the Info tab (default tab is Episodes), and is
     // never prefetched elsewhere — no reason to make the default view wait
@@ -269,7 +297,7 @@ export default function ShowDetailScreen() {
         getTvRecommendations(tmdbTvId).then(setRecommendations).catch(() => {});
       });
     }
-  }, [showId, language, showWatchActivity]);
+  }, [showId, language, showWatchActivity, applyCoreData]);
 
   // Resolve-on-tap (not upfront for all ~12 recommendations at once) — same
   // pattern as Explore's own TMDB discover cards (see resolveTvmazeShow in
@@ -328,10 +356,17 @@ export default function ShowDetailScreen() {
     useCallback(() => {
       let active = true;
       isFocusedRef.current = true;
-      setLoading(true);
+      // Coming back to a show already on screen (e.g. from one of its
+      // episodes) refreshes silently instead of flashing the spinner again.
+      if (!hasPaintedRef.current) setLoading(true);
       setLoadError(false);
-      load()
-        .catch(() => active && setLoadError(true))
+      load(() => {
+        hasPaintedRef.current = true;
+        if (active) setLoading(false);
+      })
+        // A failed revalidation behind cached data keeps that data on
+        // screen rather than swapping it for the error view.
+        .catch(() => active && !hasPaintedRef.current && setLoadError(true))
         .finally(() => active && setLoading(false));
       return () => {
         active = false;

@@ -22,12 +22,11 @@ import {
   UserMovie,
 } from "../../lib/userMovies";
 import {
-  getMovieDetails,
+  getMovieDetailsMany,
   isMovieReleased,
   posterUrl,
   TMDBMovieDetails,
 } from "../../lib/tmdb";
-import { mapWithConcurrency } from "../../lib/concurrency";
 import { loadMoviesSnapshot, saveMoviesSnapshot } from "../../lib/moviesSnapshot";
 import { diffDaysFromToday } from "../../lib/dates";
 import { MovieCard } from "../../components/MovieCard";
@@ -273,13 +272,7 @@ export default function MoviesScreen() {
     resolvedForWatchlistRef.current = watchlist;
     let active = true;
     setResolvedWatchlist(null);
-    mapWithConcurrency(watchlist, 4, (m) =>
-      m.tmdb_id
-        ? getMovieDetails(m.tmdb_id)
-            .then((tmdb) => ({ movie: m, tmdb }))
-            .catch(() => ({ movie: m, tmdb: null }))
-        : Promise.resolve({ movie: m, tmdb: null }),
-    ).then((results) => {
+    resolveEntries(watchlist).then((results) => {
       if (!active) return;
       setResolvedWatchlist(results);
     });
@@ -300,13 +293,7 @@ export default function MoviesScreen() {
     if (resolvedForMoviesRef.current === movies) return;
     resolvedForMoviesRef.current = movies;
     let active = true;
-    mapWithConcurrency(movies, 4, (m) =>
-      m.tmdb_id
-        ? getMovieDetails(m.tmdb_id)
-            .then((tmdb) => ({ movie: m, tmdb }))
-            .catch(() => ({ movie: m, tmdb: null }))
-        : Promise.resolve({ movie: m, tmdb: null }),
-    ).then((results) => {
+    resolveEntries(movies).then((results) => {
       if (!active) return;
       setResolvedMovies(results);
     });
@@ -759,6 +746,16 @@ export default function MoviesScreen() {
       </View>
     </View>
   );
+}
+
+// Pairs each movie with its TMDB details — read from Supabase's shared
+// cache in one batch first, TMDB only for what isn't there (see
+// getMovieDetailsMany). A movie that can't be resolved keeps tmdb: null and
+// lands in To Watch, same as one with no tmdb_id at all.
+async function resolveEntries(list: UserMovie[]): Promise<UpcomingEntry[]> {
+  const ids = list.map((m) => m.tmdb_id).filter((id): id is number => !!id);
+  const details = await getMovieDetailsMany(ids).catch(() => new Map<number, TMDBMovieDetails>());
+  return list.map((m) => ({ movie: m, tmdb: (m.tmdb_id && details.get(m.tmdb_id)) || null }));
 }
 
 type MoviesStyles = ReturnType<typeof createStyles>;

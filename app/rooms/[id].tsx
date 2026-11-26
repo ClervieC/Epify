@@ -447,18 +447,18 @@ export default function RoomDetailScreen() {
         <Pressable
           onPress={() => setReporting(true)}
           hitSlop={10}
-          style={{ marginRight: 16 }}
+          // Only spaced off the pencil when there is one — otherwise the flag
+          // takes the right edge itself instead of floating mid-header.
+          style={isOwner ? { marginRight: 16 } : undefined}
           accessibilityRole="button"
           accessibilityLabel={t.report.reportRoom}
         >
           <Ionicons name="flag-outline" size={20} color={colors.textFaint} />
         </Pressable>
-        {isOwner ? (
+        {isOwner && (
           <Pressable onPress={openEdit} hitSlop={10} accessibilityRole="button" accessibilityLabel={t.rooms.editRoom}>
             <Ionicons name="pencil-outline" size={20} color={colors.text} />
           </Pressable>
-        ) : (
-          <View style={{ width: 24 }} />
         )}
       </View>
       <ReportModal
