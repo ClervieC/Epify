@@ -27,6 +27,7 @@ import {
   getTvTrailerUrl,
   getTvWatchProviders,
   getTvRecommendations,
+  primeTvBundle,
   posterUrl,
   searchPerson,
   WatchProviders,
@@ -291,8 +292,9 @@ export default function ShowDetailScreen() {
     // both render nothing when there's nothing to show).
     const tvdbId = showData.externals?.thetvdb;
     if (tvdbId) {
-      findTmdbTvFromTvdbId(tvdbId).then((tmdbTvId) => {
+      findTmdbTvFromTvdbId(tvdbId).then(async (tmdbTvId) => {
         if (!tmdbTvId) return;
+        await primeTvBundle(tmdbTvId); // one TMDB request for all three
         getTvTrailerUrl(tmdbTvId).then(setTrailerUrl).catch(() => {});
         getTvWatchProviders(tmdbTvId, language).then(setWatchProviders).catch(() => {});
         getTvRecommendations(tmdbTvId).then(setRecommendations).catch(() => {});

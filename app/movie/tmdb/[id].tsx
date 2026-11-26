@@ -7,6 +7,7 @@ import {
   getMovieTrailerUrl,
   getMovieWatchProviders,
   getMovieRecommendations,
+  primeMovieBundle,
   isMovieReleased,
   posterUrl,
   TMDBMovieDetails,
@@ -87,9 +88,14 @@ export default function TmdbMovieDetailScreen() {
       // Sequenced (not parallel) with the userRow lookup: fetchUserMovieByTmdbId
       // needs this movie's title/year as a fallback for rows that predate
       // tmdb_id being stored, so it has to wait on tmdb details first.
+      // One TMDB request for everything below (see primeMovieBundle); each
+      // call then resolves from the cache it just filled.
+      const primed = primeMovieBundle(tmdbId);
+
       async function load() {
         let details: TMDBMovieDetails | null = null;
         try {
+          await primed;
           details = await getMovieDetails(tmdbId);
           if (active) setTmdb(details);
         } catch {
@@ -106,16 +112,20 @@ export default function TmdbMovieDetailScreen() {
       }
       load();
 
-      getMovieCast(tmdbId)
+      primed
+        .then(() => getMovieCast(tmdbId))
         .then((c) => active && setCast(c))
         .catch(() => {});
-      getMovieTrailerUrl(tmdbId)
+      primed
+        .then(() => getMovieTrailerUrl(tmdbId))
         .then((url) => active && setTrailerUrl(url))
         .catch(() => {});
-      getMovieWatchProviders(tmdbId, language)
+      primed
+        .then(() => getMovieWatchProviders(tmdbId, language))
         .then((p) => active && setWatchProviders(p))
         .catch(() => {});
-      getMovieRecommendations(tmdbId)
+      primed
+        .then(() => getMovieRecommendations(tmdbId))
         .then((r) => active && setRecommendations(r))
         .catch(() => {});
       return () => {

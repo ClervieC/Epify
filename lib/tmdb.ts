@@ -608,6 +608,101 @@ export function getMovieRecommendations(tmdbId: number): Promise<TMDBSearchResul
   });
 }
 
+// The movie page needs details, cast, trailer, providers and recommendations
+// together — five TMDB requests (each possibly Supabase → edge function →
+// TMDB) when asked for one by one. This gets them all in one request with
+// append_to_response, then seeds each of the five functions above' own
+// local cache entries with exactly what they'd have produced, so the page's
+// usual calls right after all resolve locally. Skipped when those entries
+// are already fresh on this device. Never throws: on failure the five calls
+// just fetch individually, as before.
+const MOVIE_BUNDLE_APPEND = "credits,videos,watch/providers,recommendations";
+const movieBundleInFlight = new Map<number, Promise<void>>();
+
+interface TMDBMovieBundle extends TMDBMovieDetails {
+  credits?: { cast: TMDBCastMember[] };
+  videos?: { results: TMDBVideo[] };
+  "watch/providers"?: { results: Record<string, any> };
+  recommendations?: { results: TMDBSearchResult[] };
+}
+
+export function primeMovieBundle(tmdbId: number): Promise<void> {
+  const existing = movieBundleInFlight.get(tmdbId);
+  if (existing) return existing;
+  const run = (async () => {
+    const now = Date.now();
+    const keys = [`movie:${tmdbId}`, `credits:${tmdbId}`, `movie-videos:${tmdbId}`, `movie-providers-raw:${tmdbId}`, `movie-recs:${tmdbId}`];
+    const fresh = await Promise.all(keys.map((k) => isFreshLocally(k, now)));
+    if (fresh.every(Boolean)) return;
+
+    const params = { append_to_response: MOVIE_BUNDLE_APPEND };
+    const path = pathWithQuery(`/movie/${tmdbId}`, params);
+    const shared = await fetchViaSharedCache<TMDBMovieBundle>(path, ONE_DAY);
+    const bundle = shared.hit ? shared.payload : await get<TMDBMovieBundle>(`/movie/${tmdbId}`, params);
+
+    const { credits, videos, recommendations, "watch/providers": providers, ...details } = bundle;
+    seedCache(`movie:${tmdbId}`, details, now);
+    if (credits) seedCache(`credits:${tmdbId}`, [...credits.cast].sort((a, b) => a.order - b.order), now);
+    if (videos) seedCache(`movie-videos:${tmdbId}`, pickTrailer(videos.results), now);
+    if (providers) seedCache(`movie-providers-raw:${tmdbId}`, providers.results, now);
+    if (recommendations) seedCache(`movie-recs:${tmdbId}`, recommendations.results.slice(0, 12), now);
+  })()
+    .catch(() => {})
+    .finally(() => movieBundleInFlight.delete(tmdbId));
+  movieBundleInFlight.set(tmdbId, run);
+  return run;
+}
+
+function seedCache(cacheKey: string, data: unknown, now: number) {
+  const entry = { data, expiresAt: now + ONE_DAY };
+  memoryCache.set(cacheKey, entry);
+  storage.setItem(CACHE_PREFIX + cacheKey, JSON.stringify(entry)).catch(() => {});
+}
+
+async function isFreshLocally(cacheKey: string, now: number): Promise<boolean> {
+  const cached = memoryCache.get(cacheKey);
+  if (cached && cached.expiresAt > now) return true;
+  try {
+    const stored = await storage.getItem(CACHE_PREFIX + cacheKey);
+    return !!stored && (JSON.parse(stored) as { expiresAt: number }).expiresAt > now;
+  } catch {
+    return false;
+  }
+}
+
+// Same idea for a show page's TMDB extras (trailer, providers,
+// recommendations): three requests become one /tv/{id} with them appended.
+const TV_BUNDLE_APPEND = "videos,watch/providers,recommendations";
+const tvBundleInFlight = new Map<number, Promise<void>>();
+
+export function primeTvBundle(tmdbTvId: number): Promise<void> {
+  const existing = tvBundleInFlight.get(tmdbTvId);
+  if (existing) return existing;
+  const run = (async () => {
+    const now = Date.now();
+    const keys = [`tv-videos:${tmdbTvId}`, `tv-providers-raw:${tmdbTvId}`, `tv-recs:${tmdbTvId}`];
+    const fresh = await Promise.all(keys.map((k) => isFreshLocally(k, now)));
+    if (fresh.every(Boolean)) return;
+
+    const params = { append_to_response: TV_BUNDLE_APPEND };
+    const path = pathWithQuery(`/tv/${tmdbTvId}`, params);
+    type Bundle = {
+      videos?: { results: TMDBVideo[] };
+      "watch/providers"?: { results: Record<string, any> };
+      recommendations?: { results: TMDBTvResult[] };
+    };
+    const shared = await fetchViaSharedCache<Bundle>(path, ONE_DAY);
+    const bundle = shared.hit ? shared.payload : await get<Bundle>(`/tv/${tmdbTvId}`, params);
+    if (bundle.videos) seedCache(`tv-videos:${tmdbTvId}`, pickTrailer(bundle.videos.results), now);
+    if (bundle["watch/providers"]) seedCache(`tv-providers-raw:${tmdbTvId}`, bundle["watch/providers"].results, now);
+    if (bundle.recommendations) seedCache(`tv-recs:${tmdbTvId}`, bundle.recommendations.results.slice(0, 12), now);
+  })()
+    .catch(() => {})
+    .finally(() => tvBundleInFlight.delete(tmdbTvId));
+  tvBundleInFlight.set(tmdbTvId, run);
+  return run;
+}
+
 // Multi-result search (for the Explore "search everything" box) — distinct
 // from searchMovie above, which picks the single best match for a known
 // watched title. Cached per query since the same text is often retyped.

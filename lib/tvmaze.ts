@@ -38,6 +38,11 @@ const SHARED_CACHE_TTL = 30 * ONE_HOUR;
 // RLS/migration not yet applied, whatever) falls straight through to
 // fetching TVmaze directly, same as before this existed.
 async function fetchTvmazeViaSharedCache<T>(path: string): Promise<{ hit: true; payload: T } | { hit: false }> {
+  const primed = primedSharedRows.get(path);
+  if (primed !== undefined) {
+    primedSharedRows.delete(path);
+    return { hit: true, payload: primed as T };
+  }
   try {
     const { data: row } = await supabase
       .from("tvmaze_api_cache")
@@ -51,6 +56,61 @@ async function fetchTvmazeViaSharedCache<T>(path: string): Promise<{ hit: true; 
     // Table/policy not there yet, offline, whatever — just a miss.
   }
   return { hit: false };
+}
+
+// Fresh shared-cache rows already read by primeTvmazeSharedCache below,
+// handed over (once) to the next fetchTvmazeViaSharedCache for that path.
+const primedSharedRows = new Map<string, unknown>();
+
+// Episode lists are heavy (a long-running show is 100KB+), so the batched
+// read goes in small groups rather than one huge response.
+const PRIME_CHUNK = 10;
+const PRIME_CONCURRENCY = 3;
+
+// Watch List asks for show info + episodes of every tracked show at once;
+// once their local cache has expired (episodes: 6h) that used to be one
+// PostgREST round trip per path, ~2 × N. This reads the shared cache for all
+// of them in a handful of `.in("path", …)` requests instead — same idea as
+// primeWatchedEpisodes in lib/showDataCache.ts. Only paths this device
+// doesn't already have fresh locally are asked for; anything missing or
+// stale in the shared table just falls through to the normal per-show fetch.
+export async function primeTvmazeSharedCache(showIds: number[]): Promise<void> {
+  const now = Date.now();
+  const wanted: string[] = [];
+  await Promise.all(
+    [...new Set(showIds)].flatMap((id) =>
+      [
+        [`show:${id}`, `/shows/${id}`],
+        [`episodes:${id}`, `/shows/${id}/episodes`],
+      ].map(async ([cacheKey, path]) => {
+        if (primedSharedRows.has(path) || (await isFreshLocally(cacheKey, now))) return;
+        wanted.push(path);
+      }),
+    ),
+  );
+  const chunks: string[][] = [];
+  for (let i = 0; i < wanted.length; i += PRIME_CHUNK) chunks.push(wanted.slice(i, i + PRIME_CHUNK));
+  await mapWithConcurrency(chunks, PRIME_CONCURRENCY, async (paths) => {
+    try {
+      const { data } = await supabase.from("tvmaze_api_cache").select("path, payload, fetched_at").in("path", paths);
+      for (const row of data ?? []) {
+        if (now - new Date(row.fetched_at).getTime() < SHARED_CACHE_TTL) primedSharedRows.set(row.path, row.payload);
+      }
+    } catch {
+      // Best-effort — the per-show fetch reads these itself as before.
+    }
+  });
+}
+
+async function isFreshLocally(cacheKey: string, now: number): Promise<boolean> {
+  const cached = memoryCache.get(cacheKey);
+  if (cached && cached.expiresAt > now) return true;
+  try {
+    const stored = await storage.getItem(CACHE_PREFIX + cacheKey);
+    return !!stored && (JSON.parse(stored) as { expiresAt: number }).expiresAt > now;
+  } catch {
+    return false;
+  }
 }
 
 // Fire-and-forget upsert after a genuine live TVmaze fetch succeeds — never
@@ -305,7 +365,7 @@ export function searchShows(query: string) {
   );
 }
 
-// Show info/episodes specifically (not cast, search, etc.) go through the
+// Show info/episodes/cast specifically (not search, schedule, etc.) go through the
 // shared cross-user cache first — these are what Watch Next needs for
 // every tracked show on every load, the exact case a cold local cache made
 // slow. See fetchTvmazeViaSharedCache's own comment for why this table
@@ -339,8 +399,10 @@ export function getShowEpisodes(id: number, priority: Priority = "low") {
   );
 }
 
+// Same shared cache as show info/episodes — the cast was the one show-page
+// request that still always went to TVmaze itself, for every user.
 export function getShowCast(id: number, priority: Priority = "low") {
-  return withCache(`cast:${id}`, ONE_DAY, () => get<CastMember[]>(`/shows/${id}/cast`, priority));
+  return withCache(`cast:${id}`, ONE_DAY, () => getWithSharedCache<CastMember[]>(`/shows/${id}/cast`, priority));
 }
 
 export function getTodaySchedule(countryCode = "US", date?: string) {

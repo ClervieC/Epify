@@ -2543,7 +2543,10 @@ create policy "Reporters reopen their own reports"
 -- column, and returns the created row so the admin screen can append it to
 -- its own thread state immediately instead of refetching. Still security
 -- definer for the same reason as before — a client has no insert policy
--- letting it write into someone else's notifications row directly.
+-- letting it write into someone else's notifications row directly. Dropped
+-- first: create or replace can't change the return type (void above), so a
+-- fresh install used to fail right here.
+drop function if exists public.send_report_reply(uuid, text);
 create or replace function public.send_report_reply(p_report_id uuid, p_message text)
 returns public.report_replies language plpgsql security definer set search_path = public as $$
 declare

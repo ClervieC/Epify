@@ -20,6 +20,7 @@ import {
   getMovieTrailerUrl,
   getMovieWatchProviders,
   getMovieRecommendations,
+  primeMovieBundle,
   isMovieReleased,
   posterUrl,
   TMDBMovieDetails,
@@ -103,24 +104,32 @@ export default function MovieDetailScreen() {
     setTmdb(null);
     setTmdbNotFound(false);
     setCast([]);
-    searchMovie(movie.title, movie.year)
-      .then((match) => {
+    // The stored tmdb_id when there is one (nearly every row now) — the
+    // title search is only for rows that never got matched.
+    const resolveId: Promise<number | null> = movie.tmdb_id
+      ? Promise.resolve(movie.tmdb_id)
+      : searchMovie(movie.title, movie.year).then((match) => match?.id ?? null);
+    resolveId
+      .then(async (tmdbId) => {
         if (!active) return;
-        if (!match) {
+        if (!tmdbId) {
           setTmdbNotFound(true);
           return;
         }
-        getMovieDetails(match.id).then((d) => active && setTmdb(d));
-        getMovieCast(match.id)
+        // One TMDB request for all five below (see primeMovieBundle).
+        await primeMovieBundle(tmdbId);
+        if (!active) return;
+        getMovieDetails(tmdbId).then((d) => active && setTmdb(d));
+        getMovieCast(tmdbId)
           .then((c) => active && setCast(c))
           .catch(() => {});
-        getMovieTrailerUrl(match.id)
+        getMovieTrailerUrl(tmdbId)
           .then((url) => active && setTrailerUrl(url))
           .catch(() => {});
-        getMovieWatchProviders(match.id, language)
+        getMovieWatchProviders(tmdbId, language)
           .then((p) => active && setWatchProviders(p))
           .catch(() => {});
-        getMovieRecommendations(match.id)
+        getMovieRecommendations(tmdbId)
           .then((r) => active && setRecommendations(r))
           .catch(() => {});
       })

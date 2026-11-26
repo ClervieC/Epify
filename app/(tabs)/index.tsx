@@ -16,7 +16,7 @@ import { useFocusEffect, useRouter } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import { getShow, getShowEpisodes, TVMazeEpisode } from "../../lib/tvmaze";
+import { getShow, getShowEpisodes, primeTvmazeSharedCache, TVMazeEpisode } from "../../lib/tvmaze";
 import {
   decrementRewatch,
   fetchUserShows,
@@ -930,7 +930,10 @@ export default function ShowsScreen() {
       // then resolves from the now-warm cache for each show instead of
       // firing its own request.
       const watchingOrdered = notTouched(watching);
-      await primeWatchedEpisodes(watchingOrdered.map((s) => s.tvmaze_id), fetchWatchedEpisodesForShows);
+      await Promise.all([
+        primeWatchedEpisodes(watchingOrdered.map((s) => s.tvmaze_id), fetchWatchedEpisodesForShows),
+        primeTvmazeSharedCache(watchingOrdered.map((s) => s.tvmaze_id)),
+      ]);
       await mapWithConcurrency(
         watchingOrdered,
         TRACKED_SHOW_FETCH_CONCURRENCY,
@@ -948,7 +951,10 @@ export default function ShowsScreen() {
       setFollowedShowsSettled(true);
 
       const wantToWatchOrdered = notTouched(wantToWatch);
-      await primeWatchedEpisodes(wantToWatchOrdered.map((s) => s.tvmaze_id), fetchWatchedEpisodesForShows);
+      await Promise.all([
+        primeWatchedEpisodes(wantToWatchOrdered.map((s) => s.tvmaze_id), fetchWatchedEpisodesForShows),
+        primeTvmazeSharedCache(wantToWatchOrdered.map((s) => s.tvmaze_id)),
+      ]);
       await mapWithConcurrency(
         wantToWatchOrdered,
         TRACKED_SHOW_FETCH_CONCURRENCY,
