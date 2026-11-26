@@ -15,6 +15,26 @@ export const CHANGELOG: ChangelogEntry[] = [
   // Newest entry first — CHANGELOG[0] drives the version shown in Settings
   // (see the file-level comment above for everything else to keep in sync).
   {
+    version: "5.3.22",
+    date: "2026-11-26",
+    en: [
+      "No more spinners: while a screen loads, you now see a grey outline of what's coming (cards, posters, rows) that fills in as soon as the content arrives, everywhere in the app.",
+      "Opening a show is now instant when it's already on your device: what you last saw shows up right away and refreshes quietly behind it, no need to pull to refresh. Coming back to a show from one of its episodes no longer reloads the whole page.",
+      "Your To Watch and Upcoming movies load much faster and no longer get stuck: they're fetched in one go from our servers instead of one by one, and a movie that can't be found no longer holds up the others.",
+      "The Movies tab now opens on To Watch, what you could watch tonight, instead of your history.",
+      "Movies in list view now look like your shows: a card with the poster on the left, the title, the year and when you watched it. To Watch and Upcoming use the same cards.",
+      "In a room you didn't create, the report flag now sits on the right of the header instead of floating in the middle.",
+    ],
+    fr: [
+      "Fini les spinners : pendant qu'un écran charge, tu vois maintenant une silhouette grise de ce qui arrive (cartes, affiches, lignes), remplacée par le contenu dès qu'il est là, partout dans l'app.",
+      "Ouvrir une série est maintenant instantané quand elle est déjà sur ton appareil : ce que tu avais vu la dernière fois s'affiche tout de suite et se met à jour en douce, plus besoin de rafraîchir. Revenir sur une série depuis un de ses épisodes ne recharge plus toute la page.",
+      "Tes films À voir et À venir chargent beaucoup plus vite et ne restent plus bloqués : ils sont récupérés d'un coup depuis nos serveurs au lieu d'un par un, et un film introuvable ne bloque plus les autres.",
+      "L'onglet Films s'ouvre maintenant sur À voir, ce que tu pourrais regarder ce soir, au lieu de ton historique.",
+      "Les films en mode liste ressemblent maintenant à tes séries : une carte avec l'affiche à gauche, le titre, l'année et la date de visionnage. À voir et À venir utilisent les mêmes cartes.",
+      "Dans une room que tu n'as pas créée, le drapeau de signalement est maintenant à droite du header au lieu de flotter au milieu.",
+    ],
+  },
+  {
     version: "5.3.21",
     date: "2026-11-16",
     en: [
