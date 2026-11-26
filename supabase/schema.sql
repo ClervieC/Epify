@@ -3200,3 +3200,104 @@ as $$
 $$;
 
 grant execute on function public.username_available(text) to anon, authenticated;
+
+-- ============================================================
+-- RLS: auth.uid() / auth.role() once per query, not once per row
+-- ============================================================
+-- A bare auth.uid() in a policy is re-evaluated for every row the query
+-- touches; wrapped as (select auth.uid()) Postgres computes it once and
+-- reuses it (Supabase's own RLS performance advice). Reading a 21k-episode
+-- history spent most of its ~40ms per page in that per-row check. Rewrites
+-- every public policy in place, whatever it says, so it also covers ones
+-- added later — safe to rerun: already-wrapped calls are left alone.
+do $$
+declare
+  p record;
+  v_qual text;
+  v_check text;
+  v_sql text;
+begin
+  perform set_config('search_path', '', true); -- deparse as auth.uid(), not uid()
+  for p in
+    select pol.polname, c.relname,
+           pg_get_expr(pol.polqual, pol.polrelid) as qual,
+           pg_get_expr(pol.polwithcheck, pol.polrelid) as wcheck
+    from pg_policy pol
+    join pg_class c on c.oid = pol.polrelid
+    join pg_namespace n on n.oid = c.relnamespace
+    where n.nspname = 'public'
+  loop
+    v_qual := p.qual;
+    v_check := p.wcheck;
+    if v_qual is not null then
+      v_qual := replace(v_qual, '( SELECT auth.uid() AS uid)', '#UID#');
+      v_qual := replace(v_qual, '( SELECT auth.role() AS role)', '#ROLE#');
+      v_qual := replace(replace(v_qual, 'auth.uid()', '(select auth.uid())'), 'auth.role()', '(select auth.role())');
+      v_qual := replace(replace(v_qual, '#UID#', '(select auth.uid())'), '#ROLE#', '(select auth.role())');
+    end if;
+    if p.wcheck is not null then
+      v_check := p.wcheck;
+      v_check := replace(v_check, '( SELECT auth.uid() AS uid)', '#UID#');
+      v_check := replace(v_check, '( SELECT auth.role() AS role)', '#ROLE#');
+      v_check := replace(replace(v_check, 'auth.uid()', '(select auth.uid())'), 'auth.role()', '(select auth.role())');
+      v_check := replace(replace(v_check, '#UID#', '(select auth.uid())'), '#ROLE#', '(select auth.role())');
+    end if;
+    if v_qual is distinct from p.qual or v_check is distinct from p.wcheck then
+      v_sql := format('alter policy %I on public.%I', p.polname, p.relname);
+      if v_qual is not null then v_sql := v_sql || format(' using (%s)', v_qual); end if;
+      if v_check is not null then v_sql := v_sql || format(' with check (%s)', v_check); end if;
+      execute v_sql;
+    end if;
+  end loop;
+end $$;
+
+-- ============================================================
+-- Watch history in one round trip
+-- ============================================================
+-- Streaks, the recap and the stats each need a user's whole (or a period's)
+-- watch history, and the Shows tab needs every watched row of the shows it
+-- lists. Read through PostgREST that was pages of 1000 rows fetched one
+-- after the other (its max-rows cap) — 21 sequential round trips for a
+-- 21k-episode account. These return it all as a single json value instead,
+-- which max-rows doesn't apply to. The caller's own rows only (auth.uid()),
+-- like the "Users manage their own watched episodes" policy.
+
+-- Compact [show_id, episode_id, watched_at] triples, oldest first —
+-- optionally only after p_after (streaks' incremental pass) or within
+-- [p_from, p_to) (a recap period).
+create or replace function public.my_watch_history(
+  p_from timestamptz default null,
+  p_to timestamptz default null,
+  p_after timestamptz default null
+)
+returns json
+language sql
+stable
+security invoker
+set search_path = public
+as $$
+  select coalesce(json_agg(json_build_array(tvmaze_show_id, tvmaze_episode_id, watched_at) order by watched_at), '[]'::json)
+  from watched_episodes
+  where user_id = (select auth.uid())
+    and (p_from is null or watched_at >= p_from)
+    and (p_to is null or watched_at < p_to)
+    and (p_after is null or watched_at > p_after);
+$$;
+
+grant execute on function public.my_watch_history(timestamptz, timestamptz, timestamptz) to authenticated;
+
+-- Full rows for the given shows (the Shows tab's primeWatchedEpisodes).
+create or replace function public.my_watched_episodes_for_shows(p_show_ids integer[])
+returns json
+language sql
+stable
+security invoker
+set search_path = public
+as $$
+  select coalesce(json_agg(w), '[]'::json)
+  from watched_episodes w
+  where w.user_id = (select auth.uid())
+    and w.tvmaze_show_id = any(p_show_ids);
+$$;
+
+grant execute on function public.my_watched_episodes_for_shows(integer[]) to authenticated;

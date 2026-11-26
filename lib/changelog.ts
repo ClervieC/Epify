@@ -15,6 +15,24 @@ export const CHANGELOG: ChangelogEntry[] = [
   // Newest entry first — CHANGELOG[0] drives the version shown in Settings
   // (see the file-level comment above for everything else to keep in sync).
   {
+    version: "5.3.23",
+    date: "2026-11-26",
+    en: [
+      "Your streaks, recap and stats load much faster: your whole watch history now comes in one go instead of a thousand episodes at a time — on a big account that was over twenty trips to our servers.",
+      "Everything that reads your episodes, shows and movies is faster on our side, the Shows tab included.",
+      "Opening a movie is faster: everything on the page (details, cast, trailer, where to watch, recommendations) now comes in a single request instead of five, and movies in your list no longer need to be searched by title first. Same for a show's trailer, platforms and recommendations.",
+      "The Shows tab gets your shows' details in a few grouped requests instead of two per show, and a show's cast is now shared between users instead of fetched every time.",
+      "Movies imported from another app now have their poster: nearly 2,000 of them were missing one and showed a coloured letter instead.",
+    ],
+    fr: [
+      "Tes séries de jours, ton bilan et tes stats chargent beaucoup plus vite : tout ton historique arrive maintenant d'un coup au lieu de mille épisodes à la fois — sur un gros compte, ça faisait plus de vingt allers-retours avec nos serveurs.",
+      "Tout ce qui lit tes épisodes, séries et films est plus rapide de notre côté, onglet Séries compris.",
+      "Ouvrir un film est plus rapide : tout ce que montre la page (fiche, casting, bande-annonce, où le regarder, recommandations) arrive en une seule requête au lieu de cinq, et les films de ta liste n'ont plus besoin d'être recherchés par titre avant. Pareil pour la bande-annonce, les plateformes et les recommandations d'une série.",
+      "L'onglet Séries récupère les infos de tes séries en quelques requêtes groupées au lieu de deux par série, et le casting d'une série est maintenant partagé entre utilisateurs au lieu d'être rechargé à chaque fois.",
+      "Les films importés depuis une autre app ont maintenant leur affiche : près de 2 000 n'en avaient pas et affichaient une lettre de couleur à la place.",
+    ],
+  },
+  {
     version: "5.3.22",
     date: "2026-11-26",
     en: [

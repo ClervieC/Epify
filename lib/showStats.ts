@@ -1,6 +1,6 @@
 import { createAsyncStorage } from "@react-native-async-storage/async-storage";
 import { supabase, getCurrentUserId } from "./supabase";
-import { fetchUserShows, WatchedEpisode } from "./userShows";
+import { fetchUserShows, fetchMyWatchHistory, WatchedEpisode } from "./userShows";
 import { getCachedShow, getCachedEpisodes, peekCachedShow } from "./showDataCache";
 import { getShow, getShowEpisodes } from "./tvmaze";
 import { mapWithConcurrency } from "./concurrency";
@@ -23,7 +23,6 @@ const LOCAL_STORAGE_KEY = "show_stats_v1";
 const WEEK_COUNT = 8;
 const MONTH_COUNT = 6;
 const STATS_FETCH_CONCURRENCY = 4;
-const PAGE_SIZE = 1000;
 
 // Bumped whenever ShowStats's shape changes (last: adding remainingMinutes/
 // notStartedMinutes) —
@@ -102,35 +101,16 @@ function monthStartOf(dateIso: string): string {
 
 type WatchedRow = Pick<WatchedEpisode, "tvmaze_show_id" | "tvmaze_episode_id" | "watched_at">;
 
-// Only the three columns the stats use, and every page after the first
-// fetched at once — the biggest accounts have 20,000+ rows, which used to
-// be 20+ full-row pages fetched one after another.
+// One round trip for the whole history (see fetchMyWatchHistory) — the
+// biggest accounts have 20,000+ rows, which used to be 20+ pages.
 async function fetchAllWatchedEpisodes(): Promise<WatchedRow[]> {
   const userId = await getCurrentUserId();
   if (!userId) return [];
-  const columns = "tvmaze_show_id, tvmaze_episode_id, watched_at";
-  const page = (offset: number) =>
-    supabase
-      .from("watched_episodes")
-      .select(columns, offset === 0 ? { count: "exact" } : undefined)
-      .eq("user_id", userId)
-      .order("id")
-      .range(offset, offset + PAGE_SIZE - 1);
-
-  const first = await page(0);
-  if (first.error) throw first.error;
-  const all = [...((first.data as WatchedRow[]) ?? [])];
-  const total = first.count ?? all.length;
-  if (all.length < PAGE_SIZE || total <= PAGE_SIZE) return all;
-  const offsets: number[] = [];
-  for (let o = PAGE_SIZE; o < total; o += PAGE_SIZE) offsets.push(o);
-  const rest = await mapWithConcurrency(offsets, 6, async (o) => {
-    const { data, error } = await page(o);
-    if (error) throw error;
-    return (data as WatchedRow[]) ?? [];
-  });
-  for (const r of rest) all.push(...r);
-  return all;
+  return (await fetchMyWatchHistory()).map(([tvmaze_show_id, tvmaze_episode_id, watched_at]) => ({
+    tvmaze_show_id,
+    tvmaze_episode_id,
+    watched_at,
+  }));
 }
 
 // The TVmaze-heavy half (genres, remaining / not-started episodes and

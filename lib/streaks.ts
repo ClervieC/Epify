@@ -1,7 +1,7 @@
 import AsyncStorage, { createAsyncStorage } from "@react-native-async-storage/async-storage";
 import { Ionicons } from "@expo/vector-icons";
 import { supabase, getCurrentUserId } from "./supabase";
-import { fetchUserShows, UserShow } from "./userShows";
+import { fetchUserShows, fetchMyWatchHistory, UserShow } from "./userShows";
 import { fetchUserMovies, UserMovie } from "./userMovies";
 import { fetchFollowingIds } from "./follows";
 import { getCachedShow } from "./showDataCache";
@@ -12,7 +12,6 @@ import { realBingeCount } from "./dates";
 import type { Colors } from "./theme";
 import type { Translations } from "./i18n";
 
-const PAGE_SIZE = 1000;
 const GENRE_FETCH_CONCURRENCY = 6;
 
 // Persisted mirror of fetchWatchedDays' own result, plus a cursor — lets the
@@ -215,30 +214,15 @@ async function scanWatchedEpisodeDays(
   // this badge tracks actual sequential viewing, not bulk catch-up marking.
   const dailyShowTimestamps = new Map<string, string[]>();
   let maxWatchedAt = "";
-  let offset = 0;
-  for (;;) {
-    let query = supabase
-      .from("watched_episodes")
-      .select("watched_at, tvmaze_show_id")
-      .eq("user_id", userId)
-      .order("watched_at", { ascending: true })
-      .range(offset, offset + PAGE_SIZE - 1);
-    if (sinceExclusive) query = query.gt("watched_at", sinceExclusive);
-    const { data, error } = await query;
-    if (error) throw error;
-    const page = data ?? [];
-    for (const row of page) {
-      if (!row.watched_at) continue;
-      const dayKey = row.watched_at.slice(0, 10);
-      days.add(dayKey);
-      const showDayKey = `${row.tvmaze_show_id}:${dayKey}`;
-      const list = dailyShowTimestamps.get(showDayKey);
-      if (list) list.push(row.watched_at);
-      else dailyShowTimestamps.set(showDayKey, [row.watched_at]);
-      if (row.watched_at > maxWatchedAt) maxWatchedAt = row.watched_at;
-    }
-    if (page.length < PAGE_SIZE) break;
-    offset += PAGE_SIZE;
+  for (const [showId, , watchedAt] of await fetchMyWatchHistory({ after: sinceExclusive })) {
+    if (!watchedAt) continue;
+    const dayKey = watchedAt.slice(0, 10);
+    days.add(dayKey);
+    const showDayKey = `${showId}:${dayKey}`;
+    const list = dailyShowTimestamps.get(showDayKey);
+    if (list) list.push(watchedAt);
+    else dailyShowTimestamps.set(showDayKey, [watchedAt]);
+    if (watchedAt > maxWatchedAt) maxWatchedAt = watchedAt;
   }
   return { days, dailyShowTimestamps, maxWatchedAt };
 }

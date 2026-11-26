@@ -16,4 +16,7 @@
 - Index sur les requêtes principales, `getCurrentUserId` mutualisé, chargement groupé des films (`getMovieDetailsMany`), page série affichée depuis le cache puis revalidée (`peekShowData`).
 - Cache partagé `tvmaze_api_cache` (policies select/insert/update en place) ; lecture groupée par paquets pour la Watch List (`primeTvmazeSharedCache`) ; le casting y passe aussi (`getShowCast`).
 - Page film et extras TMDB d'une série en un seul appel `append_to_response` (`primeMovieBundle`, `primeTvBundle` dans `lib/tmdb.ts`) ; la page film utilise le `tmdb_id` enregistré au lieu d'une recherche par titre.
+- Policies RLS en `(select auth.uid())` / `(select auth.role())` (évaluées une fois par requête, pas par ligne) — bloc relançable en fin de `supabase/schema.sql` ; toute nouvelle policy doit suivre cette forme.
+- Historique de visionnage en un seul appel : `my_watch_history` (séries de jours, bilan, stats via `fetchMyWatchHistory`) et `my_watched_episodes_for_shows` (`fetchWatchedEpisodesForShows`). Ne pas revenir à des boucles `.range()` de 1000 lignes.
+- Temps réel et écritures du cache TVmaze mesurés (nov. 2026) : coût négligeable, rien à optimiser.
 - `user_movies.poster_path` / `tmdb_id` rattrapés en base (novembre 2026) ; il reste une dizaine de films sans correspondance TMDB.

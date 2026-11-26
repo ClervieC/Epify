@@ -2,7 +2,7 @@ import { createAsyncStorage } from "@react-native-async-storage/async-storage";
 import { supabase, getCurrentUserId } from "./supabase";
 import { getCachedShow } from "./showDataCache";
 import { getShow } from "./tvmaze";
-import { fetchWatchTimeMinutes } from "./userShows";
+import { fetchWatchTimeMinutes, fetchMyWatchHistory } from "./userShows";
 import { mapWithConcurrency } from "./concurrency";
 import { posterUrl } from "./tmdb";
 
@@ -116,7 +116,6 @@ const AVG_MOVIE_MINUTES = 110;
 const TOP_SHOWS_FOR_GENRE = 15;
 const TOP_SHOWS_DISPLAY = 5;
 const RECAP_FETCH_CONCURRENCY = 4;
-const PAGE_SIZE = 1000;
 
 export interface RecapShow {
   showId: number;
@@ -279,22 +278,10 @@ export async function computeRecap(period: RecapPeriod): Promise<RecapData> {
 
   const { start, end } = periodBounds(period);
 
-  const episodes: { tvmaze_show_id: number; watched_at: string }[] = [];
-  let offset = 0;
-  for (;;) {
-    const { data, error } = await supabase
-      .from("watched_episodes")
-      .select("tvmaze_show_id, watched_at")
-      .eq("user_id", userId)
-      .gte("watched_at", start)
-      .lt("watched_at", end)
-      .range(offset, offset + PAGE_SIZE - 1);
-    if (error) throw error;
-    const page = data ?? [];
-    episodes.push(...page);
-    if (page.length < PAGE_SIZE) break;
-    offset += PAGE_SIZE;
-  }
+  const episodes = (await fetchMyWatchHistory({ from: start, to: end })).map(([tvmaze_show_id, , watched_at]) => ({
+    tvmaze_show_id,
+    watched_at,
+  }));
 
   // A real row fetch rather than a head:true count — unlike watched_episodes
   // (TVmaze-only, needs its own fetch for name/image), user_movies already

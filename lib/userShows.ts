@@ -504,8 +504,6 @@ export async function fetchWatchedEpisodes(showId: number) {
 // per-show mapWithConcurrency loops run (see primeWatchedEpisodes). Every
 // requested id is pre-seeded with [] so a show with zero watched episodes
 // still comes back as "resolved" rather than missing from the map.
-const FETCH_WATCHED_PAGE_SIZE = 1000;
-
 export async function fetchWatchedEpisodesForShows(
   showIds: number[]
 ): Promise<Map<number, WatchedEpisode[]>> {
@@ -514,31 +512,34 @@ export async function fetchWatchedEpisodesForShows(
   const userId = await getCurrentUserId();
   if (!userId) return result;
 
-  // PostgREST caps a response at 1000 rows by default — a handful of
-  // long-running tracked shows (a soap opera, a decades-old sitcom) easily
-  // clears that on its own. Without paging through it (same pattern as
-  // fetchAllWatchedEpisodes in lib/showStats.ts), whichever rows fell past
-  // row 1000 were silently missing from the result, then cached via
-  // primeWatchedEpisodes as if they were the complete, correct answer —
-  // making already-watched episodes for the affected shows look unwatched
-  // again after the next cold start.
-  let offset = 0;
-  for (;;) {
-    const { data, error } = await supabase
-      .from("watched_episodes")
-      .select("*")
-      .eq("user_id", userId)
-      .in("tvmaze_show_id", showIds)
-      .range(offset, offset + FETCH_WATCHED_PAGE_SIZE - 1);
-    if (error) throw error;
-    const page = (data as WatchedEpisode[]) ?? [];
-    for (const row of page) {
-      result.get(row.tvmaze_show_id)?.push(row);
-    }
-    if (page.length < FETCH_WATCHED_PAGE_SIZE) break;
-    offset += FETCH_WATCHED_PAGE_SIZE;
+  // One json value from my_watched_episodes_for_shows (supabase/schema.sql)
+  // rather than PostgREST rows, whose 1000-row cap meant paging through a
+  // long-running show's history one request after another — and rows past
+  // the cap silently missing whenever that paging went wrong.
+  const { data, error } = await supabase.rpc("my_watched_episodes_for_shows", { p_show_ids: showIds });
+  if (error) throw error;
+  for (const row of (data as WatchedEpisode[] | null) ?? []) {
+    result.get(row.tvmaze_show_id)?.push(row);
   }
   return result;
+}
+
+// The signed-in user's watch history as [show id, episode id, watched_at],
+// oldest first, in one round trip (my_watch_history in supabase/schema.sql)
+// — streaks, the recap and the stats used to page through it 1000 rows at a
+// time. `after` = strictly later than; `from`/`to` = a [from, to) window.
+export type WatchHistoryEntry = [showId: number, episodeId: number, watchedAt: string];
+
+export async function fetchMyWatchHistory(
+  opts: { from?: string; to?: string; after?: string } = {}
+): Promise<WatchHistoryEntry[]> {
+  const { data, error } = await supabase.rpc("my_watch_history", {
+    p_from: opts.from ?? null,
+    p_to: opts.to ?? null,
+    p_after: opts.after ?? null,
+  });
+  if (error) throw error;
+  return (data as WatchHistoryEntry[] | null) ?? [];
 }
 
 // Global, paginated (across every followed show) history query — used to lazy
