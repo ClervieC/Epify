@@ -243,23 +243,37 @@ export function SkeletonProfileBody() {
 // A room's page: hero (emoji tile, name, meta), the stats strip, the
 // action buttons, then list sections.
 export function SkeletonRoomDetail() {
+  const colors = useColors();
   const cardColor = useCardColor();
   return (
-    <SkeletonGroup style={{ padding: 16, paddingTop: 4 }}>
-      <View style={{ flexDirection: "row", alignItems: "center", gap: 14 }}>
-        <SkeletonBlock width={64} height={64} borderRadius={radius.lg} />
-        <View style={{ flex: 1, gap: 8 }}>
-          <SkeletonBlock width="60%" height={22} />
-          <SkeletonBlock width="35%" height={12} />
+    <SkeletonGroup style={{ flex: 1, backgroundColor: colors.background }}>
+      <SkeletonBlock height={240} borderRadius={0} />
+      <View style={{ paddingHorizontal: 16, gap: 10 }}>
+        <SkeletonBlock width={72} height={72} borderRadius={radius.pill} style={{ marginTop: -36 }} />
+        <SkeletonBlock width="60%" height={26} />
+        <SkeletonBlock width="40%" height={13} />
+        <View style={{ flexDirection: "row", gap: 10, marginTop: 6 }}>
+          <SkeletonBlock height={44} borderRadius={radius.md} style={{ flex: 1 }} />
+          <SkeletonBlock height={44} borderRadius={radius.md} style={{ flex: 1 }} />
         </View>
+        <View style={{ flexDirection: "row", justifyContent: "space-around", marginTop: 14, marginBottom: 14 }}>
+          <SkeletonBlock width={60} height={14} />
+          <SkeletonBlock width={60} height={14} />
+          <SkeletonBlock width={60} height={14} />
+        </View>
+        {Array.from({ length: 3 }, (_, i) => (
+          <View
+            key={i}
+            style={{ flexDirection: "row", height: 96, borderRadius: radius.md, overflow: "hidden", backgroundColor: cardColor, marginBottom: 2 }}
+          >
+            <SkeletonBlock width={68} height={96} borderRadius={0} />
+            <View style={{ flex: 1, padding: 12, gap: 7, justifyContent: "center" }}>
+              <SkeletonBlock width="60%" height={14} />
+              <SkeletonBlock width="35%" height={11} />
+            </View>
+          </View>
+        ))}
       </View>
-      <View style={{ height: 60, marginTop: 16, borderRadius: radius.lg, backgroundColor: cardColor }} />
-      <View style={{ flexDirection: "row", gap: 10, marginTop: 12, marginBottom: 24 }}>
-        <SkeletonBlock height={42} borderRadius={radius.md} style={{ flex: 1 }} />
-        <SkeletonBlock height={42} borderRadius={radius.md} style={{ flex: 1 }} />
-      </View>
-      <SkeletonBlock width={120} height={16} style={{ marginBottom: 14 }} />
-      <SkeletonListRows count={4} thumb="poster" thumbSize={40} style={{}} />
     </SkeletonGroup>
   );
 }

@@ -254,42 +254,36 @@ function EpisodeGroupRow({
     [items],
   );
 
-  function goToShow(e: { stopPropagation: () => void }) {
-    e.stopPropagation();
+  function goToShow() {
     router.push(`/show/${first.showId}`);
   }
 
+  function goToUser() {
+    if (first.user) router.push({ pathname: "/users/[id]", params: { id: first.user.user_id } });
+  }
+
+  // The episodes open inside the card itself, one line each (like a show's
+  // episodes on the room screen), instead of a loose list under it.
   return (
-    <Animated.View style={{ opacity: mountIn.opacity, transform: mountIn.transform }}>
-      <Pressable
-        style={({ pressed }) => [styles.row, pressed && styles.rowPressed]}
-        onPress={bulk ? goToShow : () => setExpanded((e) => !e)}
-      >
-        <Pressable
-          style={styles.avatarWrap}
-          onPress={(e) => {
-            e.stopPropagation();
-            if (first.user) router.push({ pathname: "/users/[id]", params: { id: first.user.user_id } });
-          }}
-        >
+    <Animated.View style={[styles.groupCard, { opacity: mountIn.opacity, transform: mountIn.transform }]}>
+      {/* Same header as a single-episode row (ActivityRow): avatar left,
+          sentence, poster right — only the accordion below is specific.
+          Siblings rather than nested Pressables (a button inside a button
+          is invalid on web). */}
+      <View style={styles.groupHeader}>
+        <Pressable style={styles.avatarWrap} onPress={goToUser}>
           <Avatar name={username} imageUri={first.user?.avatar_url} size="sm" />
           <View style={[styles.kindBadge, { backgroundColor: colors.blue }]}>
             <Ionicons name="eye" size={11} color={colors.onAccent} />
           </View>
         </Pressable>
-        <View style={styles.rowContent}>
+        <Pressable
+          style={({ pressed }) => [styles.rowContent, pressed && styles.rowPressed]}
+          onPress={bulk ? goToShow : () => setExpanded((e) => !e)}
+          accessibilityRole="button"
+        >
           <Text style={styles.rowText}>
-            <Text
-              style={styles.username}
-              onPress={
-                first.user
-                  ? (e) => {
-                      e.stopPropagation();
-                      router.push({ pathname: "/users/[id]", params: { id: first.user!.user_id } });
-                    }
-                  : undefined
-              }
-            >
+            <Text style={styles.username} onPress={goToUser}>
               {username}
             </Text>
             <Text style={styles.verb}>
@@ -303,37 +297,43 @@ function EpisodeGroupRow({
           <View style={styles.metaRow}>
             <Text style={styles.metaTime}>{shortDate(first.createdAt)}</Text>
           </View>
-        </View>
-        <View style={styles.groupThumbCol}>
-          {!bulk && <Ionicons name={expanded ? "chevron-up" : "chevron-down"} size={16} color={colors.textFaint} />}
-          <Pressable onPress={goToShow}>
-            {first.showImage ? (
-              <Image source={{ uri: first.showImage }} style={styles.thumb} contentFit="cover" />
-            ) : (
-              <View style={[styles.thumb, styles.thumbPlaceholder]}>
-                <Ionicons name="film-outline" size={18} color={colors.textFaint} />
-              </View>
-            )}
+        </Pressable>
+        {!bulk && (
+          <Pressable style={styles.groupChevron} onPress={() => setExpanded((e) => !e)} accessibilityRole="button" hitSlop={8}>
+            <Ionicons name={expanded ? "chevron-up" : "chevron-down"} size={16} color={colors.textFaint} />
           </Pressable>
-        </View>
-      </Pressable>
+        )}
+        <Pressable onPress={goToShow} accessibilityLabel={first.showName}>
+          {first.showImage ? (
+            <Image source={{ uri: first.showImage }} style={styles.thumb} contentFit="cover" />
+          ) : (
+            <View style={[styles.thumb, styles.thumbPlaceholder]}>
+              <Ionicons name="film-outline" size={18} color={colors.textFaint} />
+            </View>
+          )}
+        </Pressable>
+      </View>
       {!bulk && expanded && (
         <View style={styles.groupChildren}>
-          {sortedEpisodes.map((ep) => (
+          {sortedEpisodes.map((ep, i) => (
             <Pressable
               key={ep.id}
-              style={styles.groupChildRow}
+              style={({ pressed }) => [
+                styles.groupChildRow,
+                i === sortedEpisodes.length - 1 && { borderBottomWidth: 0 },
+                pressed && styles.rowPressed,
+              ]}
               onPress={() =>
                 router.push({ pathname: "/episode/[id]", params: { id: String(ep.episodeId), showId: String(ep.showId) } })
               }
             >
               <Text style={styles.groupChildCode}>
-                S{ep.season} · E{ep.number}
+                S{String(ep.season).padStart(2, "0")} · E{String(ep.number).padStart(2, "0")}
               </Text>
               <View style={styles.groupChildMeta}>
                 {ep.rating != null && <Text style={styles.metaChipText}>⭐ {ep.rating}</Text>}
                 {ep.feeling && <Text style={styles.metaChipText}>{feelingEmoji(ep.feeling)}</Text>}
-                <Text style={styles.metaTime}>{shortDate(ep.createdAt)}</Text>
+                <Ionicons name="chevron-forward" size={14} color={colors.textFaint} />
               </View>
             </Pressable>
           ))}
@@ -947,18 +947,26 @@ function createStyles(colors: Colors) {
       backgroundColor: colors.backgroundAlt,
     },
     thumbPlaceholder: { alignItems: "center", justifyContent: "center" },
-    groupThumbCol: { alignItems: "center", gap: 6 },
-    groupChildren: { marginTop: 4, marginLeft: 44, gap: 2 },
+    groupCard: {
+      backgroundColor: colors.surface,
+      borderRadius: radius.lg,
+      borderWidth: 1,
+      borderColor: colors.border,
+      overflow: "hidden",
+    },
+    groupHeader: { flexDirection: "row", alignItems: "flex-start", gap: 12, padding: 12 },
+    groupChevron: { alignSelf: "center" },
+    groupChildren: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border, paddingHorizontal: 12 },
     groupChildRow: {
       flexDirection: "row",
       alignItems: "center",
-      paddingVertical: 8,
-      paddingHorizontal: 10,
-      borderTopWidth: 1,
-      borderTopColor: colors.border,
+      paddingVertical: 10,
+      paddingLeft: 8,
+      borderBottomWidth: StyleSheet.hairlineWidth,
+      borderBottomColor: colors.border,
     },
-    groupChildCode: { fontSize: type.caption, fontWeight: "700", color: colors.text },
-    groupChildMeta: { flexDirection: "row", alignItems: "center", gap: 6, marginLeft: "auto" },
+    groupChildCode: { fontSize: type.bodySm, fontWeight: "800", color: colors.accent },
+    groupChildMeta: { flexDirection: "row", alignItems: "center", gap: 8, marginLeft: "auto" },
     findPeopleBtn: {
       alignSelf: "center",
       backgroundColor: colors.accent,

@@ -19,6 +19,8 @@ import { useColors, radius, type, hueForTitle, Colors } from "../lib/theme";
 import { useLanguage } from "../lib/i18n";
 import { useSwipeDownToDismiss } from "../lib/animations";
 import { ReportModal } from "./ReportModal";
+import { AddToRoomSheet } from "./AddToRoomSheet";
+import { Sheet } from "./Sheet";
 import { Tooltip } from "./Tooltip";
 import { WatchInfo } from "./WatchInfo";
 import { RecommendationsRow, RecommendationItem } from "./RecommendationsRow";
@@ -89,6 +91,8 @@ export function MovieDetailView({
   // it needs to clear it.
   const insets = useSafeAreaInsets();
   const [reporting, setReporting] = useState(false);
+  const [addToRoomOpen, setAddToRoomOpen] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
 
   const heroImage = tmdb && (backdropUrl(tmdb.backdrop_path) ?? posterUrl(tmdb.poster_path, "w500"));
   // Full date, not just the year already in the title — same formatting
@@ -145,14 +149,14 @@ export function MovieDetailView({
                   </Pressable>
                 )}
                 {tmdbId != null && (
-                  <Tooltip label={t.report.reportMovie}>
+                  <Tooltip label={t.common.moreOptions}>
                     <Pressable
                       style={styles.iconBtn}
-                      onPress={() => setReporting(true)}
+                      onPress={() => setMenuOpen(true)}
                       accessibilityRole="button"
-                      accessibilityLabel={t.report.reportMovie}
+                      accessibilityLabel={t.common.moreOptions}
                     >
-                      <Ionicons name="flag-outline" size={18} color="#fff" />
+                      <Ionicons name="ellipsis-horizontal" size={20} color="#fff" />
                     </Pressable>
                   </Tooltip>
                 )}
@@ -160,6 +164,31 @@ export function MovieDetailView({
             </View>
           </Reanimated.View>
         </GestureDetector>
+        {/* Same ⋯ menu as the show page, instead of a lone flag. */}
+        <Sheet visible={menuOpen} onClose={() => setMenuOpen(false)}>
+          {tmdb && (
+            <Pressable
+              style={styles.menuItem}
+              onPress={() => {
+                setMenuOpen(false);
+                setAddToRoomOpen(true);
+              }}
+            >
+              <Ionicons name="people-outline" size={20} color={colors.text} />
+              <Text style={styles.menuItemText}>{t.rooms.addToRoom}</Text>
+            </Pressable>
+          )}
+          <Pressable
+            style={styles.menuItem}
+            onPress={() => {
+              setMenuOpen(false);
+              setReporting(true);
+            }}
+          >
+            <Ionicons name="flag-outline" size={20} color={colors.text} />
+            <Text style={styles.menuItemText}>{t.report.reportMovie}</Text>
+          </Pressable>
+        </Sheet>
         {tmdbId != null && (
           <ReportModal
             visible={reporting}
@@ -174,7 +203,20 @@ export function MovieDetailView({
             {year ? ` (${year})` : ""}
           </Text>
           {metaParts.length > 0 && <Text style={styles.meta}>{metaParts.join(" · ")}</Text>}
-          {watchedPills && <View style={styles.pillRow}>{watchedPills}</View>}
+          {(watchedPills || tmdb) && (
+            <View style={styles.pillRow}>
+              {watchedPills}
+              {tmdb && (
+                <Pressable style={styles.roomPill} onPress={() => setAddToRoomOpen(true)} accessibilityRole="button">
+                  <Ionicons name="people-outline" size={14} color={colors.accentDark} />
+                  <Text style={styles.roomPillText}>{t.rooms.addToRoom}</Text>
+                </Pressable>
+              )}
+            </View>
+          )}
+          {tmdb && (
+            <AddToRoomSheet visible={addToRoomOpen} onClose={() => setAddToRoomOpen(false)} target={{ kind: "movie", movie: tmdb }} />
+          )}
 
           {tmdb?.overview ? (
             <>
@@ -300,7 +342,25 @@ function createStyles(colors: Colors, hue: string) {
     },
     title: { color: colors.text, fontSize: type.display, fontWeight: "800" },
     meta: { color: colors.textMuted, fontSize: type.body, marginTop: 6 },
-    pillRow: { flexDirection: "row", flexWrap: "wrap", gap: 8, marginTop: 12 },
+    // Same compact pill as the show page's "Add to a room".
+    // Shares the row equally with the watchlist pill(s) beside it.
+    roomPill: {
+      flex: 1,
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "center",
+      alignSelf: "center",
+      gap: 5,
+      // Same box as <Pill size="md" tone="accent"> ("Add to watchlist") beside it.
+      paddingVertical: 6,
+      paddingHorizontal: 14,
+      borderRadius: radius.pill,
+      backgroundColor: colors.accentSoft,
+    },
+    roomPillText: { fontWeight: "800", fontSize: type.caption, color: colors.accentDark },
+    menuItem: { flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 14 },
+    menuItemText: { fontSize: type.body, fontWeight: "600", color: colors.text },
+    pillRow: { flexDirection: "row", gap: 8, marginTop: 12 },
     sectionHeader: { color: colors.text, fontSize: type.subtitle, fontWeight: "800", marginTop: 24, marginBottom: 8 },
     overview: { color: colors.textMuted, fontSize: type.body, lineHeight: 21 },
     overviewLoading: { marginTop: 16 },

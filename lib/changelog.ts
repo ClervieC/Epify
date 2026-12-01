@@ -15,6 +15,30 @@ export const CHANGELOG: ChangelogEntry[] = [
   // Newest entry first — CHANGELOG[0] drives the version shown in Settings
   // (see the file-level comment above for everything else to keep in sync).
   {
+    version: "5.3.24",
+    date: "2026-12-01",
+    en: [
+      "Rooms have a new look that matches the rest of the app: a big header borrowed from the show you're watching together, To watch / Watched / Members tabs, and the same cards as your shows. The rooms list now shows what each room is watching.",
+      "Mark an episode watched together right from the room: each show has its next episode with a check, counted from the last one the room watched together. Movies on the room's list get a check too. A message confirms it was shared with the room.",
+      "Add a show or a movie to one of your rooms straight from its page, with the new \"Add to a room\" button (also in the ⋯ menu).",
+      "Something wrong with a room? Report it from the room's ⋯ menu, alongside edit, invite and leave.",
+      "On a show's page, \"Add to my list\" is now a compact button next to \"Add to a room\", like on a movie's page. Once it's in your list, it turns green so you can tell at a glance — same for a movie already in your watchlist.",
+      "A movie's page now has a ⋯ menu like a show's, instead of a lone report flag.",
+      "Where to watch shows a single row of platforms: rent and buy were almost always the same stores listed twice.",
+      "In Social, several episodes of the same show now open inside their card, one tidy line each.",
+    ],
+    fr: [
+      "Les rooms ont un nouveau look, aligné sur le reste de l'app : un grand en-tête avec l'affiche de la série que vous regardez ensemble, des onglets À voir / Vus / Membres, et les mêmes cartes que tes séries. La liste des rooms montre aussi ce que chaque room regarde en ce moment.",
+      "Marque un épisode vu ensemble directement depuis la room : chaque série affiche son prochain épisode avec une coche, à partir du dernier vu ensemble par la room. Les films de la liste de la room ont aussi leur coche. Un message confirme que c'est partagé avec la room.",
+      "Ajoute une série ou un film à une de tes rooms directement depuis sa page, avec le nouveau bouton « Ajouter à une room » (aussi dans le menu ⋯).",
+      "Un souci avec une room ? Signale-le depuis le menu ⋯ de la room, avec modifier, inviter et quitter.",
+      "Sur la page d'une série, « Ajouter à ma liste » est maintenant un bouton compact à côté de « Ajouter à une room », comme sur un film. Une fois dans ta liste, il passe en vert pour le voir d'un coup d'œil — pareil pour un film déjà dans ta liste à voir.",
+      "La page d'un film a maintenant un menu ⋯ comme une série, au lieu d'un drapeau de signalement tout seul.",
+      "Où regarder affiche une seule ligne de plateformes : location et achat, c'était presque toujours les mêmes boutiques en double.",
+      "Dans le Social, plusieurs épisodes d'une même série s'ouvrent maintenant dans leur carte, une ligne propre par épisode.",
+    ],
+  },
+  {
     version: "5.3.23",
     date: "2026-11-26",
     en: [

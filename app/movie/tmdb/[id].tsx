@@ -1,3 +1,5 @@
+import { useColors } from "../../../lib/theme";
+import { Ionicons } from "@expo/vector-icons";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { View, StyleSheet } from "react-native";
 import { useLocalSearchParams, useRouter, useFocusEffect } from "expo-router";
@@ -57,6 +59,7 @@ export default function TmdbMovieDetailScreen() {
   const router = useRouter();
   const goBack = useGoBack("/(tabs)/movies");
   const { t, language, spoilerMode } = useLanguage();
+  const colors = useColors();
   const tmdbId = Number(id);
 
   const [tmdb, setTmdb] = useState<TMDBMovieDetails | null>(null);
@@ -306,19 +309,27 @@ export default function TmdbMovieDetailScreen() {
             </View>
             {isWatched ? (
               <>
-                {watchedDate && <Pill style={styles.pillCenter}>{t.movies.watchedOn(watchedDate)}</Pill>}
+                {watchedDate && <Pill size="md" style={styles.pillCenter}>{t.movies.watchedOn(watchedDate)}</Pill>}
                 {(userRow?.times_watched ?? 0) > 1 && (
-                  <Pill tone="accent" style={styles.pillCenter}>
+                  <Pill size="md" tone="accent" style={styles.pillCenter}>
                     {t.movies.watchCount(userRow!.times_watched)}
                   </Pill>
                 )}
               </>
             ) : userRow ? (
-              <Pill tone="accent" style={styles.pillCenter} onPress={handleRemoveFromWatchlist}>
-                {t.movies.inWatchlist}
+              // Green, not the accent of "Add to watchlist" — reads as
+              // "already in my list" at a glance (same as a show's "In my list").
+              <Pill
+                size="md"
+                color={colors.green + "26"}
+                textColor={colors.text}
+                style={styles.pillCenter}
+                onPress={handleRemoveFromWatchlist}
+              >
+                <Ionicons name="checkmark-circle" size={13} color={colors.green} /> {t.movies.inWatchlist}
               </Pill>
             ) : (
-              <Pill tone="accent" style={styles.pillCenter} onPress={handleAddToWatchlist}>
+              <Pill size="md" tone="accent" style={styles.pillCenter} onPress={handleAddToWatchlist}>
                 {t.movies.addToWatchlist}
               </Pill>
             )}
@@ -354,5 +365,6 @@ export default function TmdbMovieDetailScreen() {
 
 const styles = StyleSheet.create({
   checkInline: { alignSelf: "center" },
-  pillCenter: { alignSelf: "center" },
+  // flex: 1 so the pills split the row with "Add to a room".
+  pillCenter: { alignSelf: "center", flex: 1 },
 });

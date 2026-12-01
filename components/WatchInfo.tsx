@@ -22,7 +22,19 @@ export function WatchInfo({ trailerUrl, providers }: WatchInfoProps) {
   const styles = useMemo(() => createStyles(colors), [colors]);
   const { t } = useLanguage();
 
-  const hasProviders = providers && (providers.flatrate.length > 0 || providers.rent.length > 0 || providers.buy.length > 0);
+  // One row under "Where to watch" rather than Stream / Rent / Buy groups —
+  // rent and buy are almost always the same stores listed twice. Streaming
+  // services come first, then the stores; each provider shows once.
+  const allProviders = useMemo(() => {
+    if (!providers) return [];
+    const seen = new Set<number>();
+    return [...providers.flatrate, ...providers.rent, ...providers.buy].filter((p) => {
+      if (seen.has(p.provider_id)) return false;
+      seen.add(p.provider_id);
+      return true;
+    });
+  }, [providers]);
+  const hasProviders = allProviders.length > 0;
   if (!trailerUrl && !hasProviders) return null;
 
   return (
@@ -30,9 +42,7 @@ export function WatchInfo({ trailerUrl, providers }: WatchInfoProps) {
       {hasProviders && (
         <>
           <Text style={styles.sectionHeader}>{t.common.whereToWatch}</Text>
-          <ProviderGroup label={t.common.stream} providers={providers!.flatrate} link={providers!.link} styles={styles} />
-          <ProviderGroup label={t.common.rent} providers={providers!.rent} link={providers!.link} styles={styles} />
-          <ProviderGroup label={t.common.buy} providers={providers!.buy} link={providers!.link} styles={styles} />
+          <ProviderGroup providers={allProviders} link={providers!.link} styles={styles} />
         </>
       )}
 
@@ -47,12 +57,10 @@ export function WatchInfo({ trailerUrl, providers }: WatchInfoProps) {
 }
 
 function ProviderGroup({
-  label,
   providers,
   link,
   styles,
 }: {
-  label: string;
   providers: WatchProviders["flatrate"];
   link: string | null;
   styles: Styles;
@@ -60,7 +68,6 @@ function ProviderGroup({
   if (providers.length === 0) return null;
   return (
     <View style={styles.providerGroup}>
-      <Text style={styles.providerGroupLabel}>{label}</Text>
       <View style={styles.providerRow}>
         {providers.map((p) => (
           <Pressable key={p.provider_id} onPress={() => link && Linking.openURL(link)}>
@@ -93,8 +100,7 @@ function createStyles(colors: Colors) {
     trailerBtnText: { color: colors.onAccent, fontWeight: "700", fontSize: type.body },
     sectionHeader: { color: colors.text, fontSize: type.subtitle, fontWeight: "800", marginTop: 24, marginBottom: 8 },
     providerGroup: { marginBottom: 10 },
-    providerGroupLabel: { color: colors.textMuted, fontSize: type.caption, marginBottom: 6 },
-    providerRow: { flexDirection: "row", gap: 8 },
+    providerRow: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
     providerLogo: { width: 40, height: 40, borderRadius: radius.sm, backgroundColor: colors.backgroundAlt },
   });
 }

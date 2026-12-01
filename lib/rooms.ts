@@ -635,6 +635,53 @@ export async function addMovieToRoomWatchlist(roomId: string, movie: TMDBSearchR
   if (fanoutError) throw fanoutError;
 }
 
+// Which of the viewer's rooms already have this show/movie on their "Want
+// to watch together" list — RLS on room_watchlist only returns rows of
+// rooms the viewer belongs to. Used by components/AddToRoomSheet.tsx.
+export async function fetchRoomIdsWithWatchlistItem(item: { showId?: number; tmdbId?: number }): Promise<Set<string>> {
+  let query = supabase.from("room_watchlist").select("room_id");
+  if (item.showId != null) query = query.eq("tvmaze_show_id", item.showId);
+  else if (item.tmdbId != null) query = query.eq("tmdb_id", item.tmdbId);
+  else return new Set();
+  const { data, error } = await query;
+  if (error) throw error;
+  return new Set((data as { room_id: string }[]).map((r) => r.room_id));
+}
+
+// What each room is on right now, for the rooms list (app/rooms/index.tsx):
+// the title of its most recent "watched together" entry, or its linked show
+// when nothing has been shared yet. One query for every room; show names
+// come from the shared TVmaze cache.
+export async function fetchRoomsNowWatching(rooms: RoomWithMembers[]): Promise<Map<string, string>> {
+  const result = new Map<string, string>();
+  if (rooms.length === 0) return result;
+  const { data, error } = await supabase
+    .from("room_watch_log")
+    .select("room_id, content_type, tvmaze_show_id, movie_title, created_at")
+    .in("room_id", rooms.map((r) => r.id))
+    .order("created_at", { ascending: false })
+    .limit(500);
+  if (error) throw error;
+  const latest = new Map<string, { showId: number | null; movieTitle: string | null }>();
+  for (const row of data as { room_id: string; tvmaze_show_id: number | null; movie_title: string | null }[]) {
+    if (!latest.has(row.room_id)) latest.set(row.room_id, { showId: row.tvmaze_show_id, movieTitle: row.movie_title });
+  }
+  for (const r of rooms) {
+    if (!latest.has(r.id) && r.linked_tvmaze_show_id != null) latest.set(r.id, { showId: r.linked_tvmaze_show_id, movieTitle: null });
+  }
+  await Promise.all(
+    [...latest].map(async ([roomId, { showId, movieTitle }]) => {
+      if (showId != null) {
+        const show = await getCachedShow(showId, () => getShow(showId)).catch(() => null);
+        if (show) result.set(roomId, show.name);
+      } else if (movieTitle) {
+        result.set(roomId, movieTitle);
+      }
+    }),
+  );
+  return result;
+}
+
 export async function removeFromRoomWatchlist(entryId: string): Promise<void> {
   const { error } = await supabase.from("room_watchlist").delete().eq("id", entryId);
   if (error) throw error;

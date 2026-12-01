@@ -3,11 +3,10 @@ import { View, Text, FlatList, Pressable, StyleSheet } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
 import { useRouter, useFocusEffect } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
-import { useColors, radius, type, dropShadow, Colors } from "../../lib/theme";
+import { useColors, radius, type, dropShadow, hueForTitle, Colors } from "../../lib/theme";
 import { useLanguage } from "../../lib/i18n";
-import { fetchMyRooms, createRoom, acceptRoomInvite, declineRoomInvite, RoomWithMembers, RoomExpiry } from "../../lib/rooms";
+import { fetchMyRooms, fetchRoomsNowWatching, createRoom, acceptRoomInvite, declineRoomInvite, RoomWithMembers, RoomExpiry } from "../../lib/rooms";
 import { getCurrentUserId } from "../../lib/supabase";
-import { RoomBadge } from "../../components/RoomBadge";
 import { AvatarStack } from "../../components/AvatarStack";
 import { Pill } from "../../components/Pill";
 import { RoomFormFields, ExpiryChoice, LinkedShowChoice } from "../../components/RoomFormFields";
@@ -34,6 +33,7 @@ export default function RoomsScreen() {
   const [selectedShow, setSelectedShow] = useState<LinkedShowChoice | null>(null);
   const [emoji, setEmoji] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
+  const [nowWatching, setNowWatching] = useState<Map<string, string>>(new Map());
 
   useEffect(() => {
     getCurrentUserId().then((id) => setMyId(id ?? null));
@@ -46,6 +46,9 @@ export default function RoomsScreen() {
         if (active) {
           setRooms(data);
           setLoading(false);
+          fetchRoomsNowWatching(data)
+            .then((m) => active && setNowWatching(m))
+            .catch(() => {});
         }
       });
       return () => {
@@ -116,6 +119,20 @@ export default function RoomsScreen() {
     return t.rooms.expiresIn(date);
   }
 
+  // Same card as the other list rows (components/EpisodeRow.tsx): the room's
+  // color stands in for the poster, flush left at full height.
+  function renderThumb(room: RoomWithMembers) {
+    return (
+      <View style={[styles.thumb, { backgroundColor: colors[hueForTitle(room.name)] }]}>
+        {room.emoji ? (
+          <Text style={styles.thumbEmoji}>{room.emoji}</Text>
+        ) : (
+          <Text style={styles.thumbInitial}>{room.name[0]?.toUpperCase() ?? "?"}</Text>
+        )}
+      </View>
+    );
+  }
+
   return (
     <View style={styles.container}>
       <LinearGradient colors={[colors.headerGlow, "transparent"]} style={styles.headerGlow} pointerEvents="none" />
@@ -129,13 +146,13 @@ export default function RoomsScreen() {
         </Pressable>
       </View>
 
-      {loading && <SkeletonListRows count={5} thumb="square" thumbSize={48} card />}
+      {loading && <SkeletonListRows count={5} thumb="square" thumbSize={56} card />}
       {!loading && (
         <FlatList
           data={rooms}
           keyExtractor={(item) => item.id}
           contentContainerStyle={rooms.length === 0 ? styles.emptyContainer : styles.listContent}
-          ItemSeparatorComponent={() => <View style={{ height: 10 }} />}
+          ItemSeparatorComponent={() => <View style={{ height: 12 }} />}
           renderItem={({ item }) => {
             const members = item.members.filter((m) => m.status === "accepted");
             const expiry = expiryLabel(item);
@@ -144,8 +161,8 @@ export default function RoomsScreen() {
             if (myMembership?.status === "invited") {
               return (
                 <View style={[styles.card, styles.cardInvited]}>
-                  <RoomBadge name={item.name} emoji={item.emoji} size={48} />
-                  <View style={{ flex: 1 }}>
+                  {renderThumb(item)}
+                  <View style={styles.info}>
                     <Text style={styles.roomName} numberOfLines={1}>
                       {item.name}
                     </Text>
@@ -153,7 +170,7 @@ export default function RoomsScreen() {
                       {t.rooms.invited}
                     </Pill>
                   </View>
-                  <View style={styles.inviteActions}>
+                  <View style={[styles.inviteActions, styles.trailing]}>
                     <Pressable
                       style={styles.inviteDecline}
                       onPress={() => respondInvite(item, false)}
@@ -177,8 +194,8 @@ export default function RoomsScreen() {
 
             return (
               <Pressable style={styles.card} onPress={() => router.push(`/rooms/${item.id}`)}>
-                <RoomBadge name={item.name} emoji={item.emoji} size={48} />
-                <View style={{ flex: 1 }}>
+                {renderThumb(item)}
+                <View style={styles.info}>
                   <Text style={styles.roomName} numberOfLines={1}>
                     {item.name}
                   </Text>
@@ -188,14 +205,20 @@ export default function RoomsScreen() {
                       size="sm"
                       max={3}
                     />
+                    <Text style={styles.metaText}>{t.rooms.membersCount(members.length)}</Text>
                     {expiry && (
                       <Pill size="sm" tone="neutral">
                         {expiry}
                       </Pill>
                     )}
                   </View>
+                  {nowWatching.get(item.id) && (
+                    <Text style={styles.nowWatching} numberOfLines={1}>
+                      {t.rooms.nowWatching(nowWatching.get(item.id)!)}
+                    </Text>
+                  )}
                 </View>
-                <Ionicons name="chevron-forward" size={18} color={colors.textFaint} />
+                <Ionicons name="chevron-forward" size={18} color={colors.textFaint} style={styles.trailing} />
               </Pressable>
             );
           }}
@@ -268,14 +291,21 @@ function createStyles(colors: Colors) {
     card: {
       flexDirection: "row",
       alignItems: "center",
-      gap: 12,
+      minHeight: 80,
       backgroundColor: colors.surface,
-      borderRadius: radius.lg,
-      padding: 14,
-      ...dropShadow({ opacity: 0.06, radius: 10, offsetY: 3, elevation: 2 }),
+      borderRadius: radius.md,
+      overflow: "hidden",
+      ...dropShadow({ opacity: 0.06, radius: 6, offsetY: 2, elevation: 1 }),
     },
     cardInvited: { backgroundColor: colors.accentSoft },
-    roomName: { fontWeight: "800", fontSize: type.subtitle, color: colors.text },
+    thumb: { width: 72, alignSelf: "stretch", alignItems: "center", justifyContent: "center" },
+    thumbEmoji: { fontSize: 30 },
+    thumbInitial: { fontSize: 28, fontWeight: "800", color: colors.onAccent },
+    info: { flex: 1, padding: 12, justifyContent: "center" },
+    trailing: { marginRight: 12 },
+    roomName: { fontWeight: "800", fontSize: type.body, color: colors.text },
+    nowWatching: { fontSize: type.caption, fontWeight: "700", color: colors.accent, marginTop: 6 },
+    metaText: { fontSize: type.caption, color: colors.textMuted },
     metaRow: { flexDirection: "row", alignItems: "center", gap: 8, marginTop: 6 },
     invitedPill: { marginTop: 6 },
     inviteActions: { flexDirection: "row", gap: 6 },

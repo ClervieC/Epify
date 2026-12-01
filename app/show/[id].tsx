@@ -79,6 +79,7 @@ import { DetailErrorState } from "../../components/DetailErrorState";
 import { Sheet } from "../../components/Sheet";
 import { FeelingSheet } from "../../components/FeelingSheet";
 import { RoomSharePicker } from "../../components/RoomSharePicker";
+import { AddToRoomSheet } from "../../components/AddToRoomSheet";
 import { RoomShareToast, useRoomShareToast } from "../../components/RoomShareToast";
 import { usePreviousEpisodesPrompt } from "../../context/PreviousEpisodesPromptContext";
 import { useRewatchPrompt } from "../../context/RewatchPromptContext";
@@ -143,6 +144,7 @@ export default function ShowDetailScreen() {
   const [loadError, setLoadError] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const [reporting, setReporting] = useState(false);
+  const [addToRoomOpen, setAddToRoomOpen] = useState(false);
   const [listPickerOpen, setListPickerOpen] = useState(false);
   const [lists, setLists] = useState<ShowList[]>([]);
   const [newListName, setNewListName] = useState("");
@@ -947,10 +949,24 @@ export default function ShowDetailScreen() {
             <Text style={styles.progressLabel}>{progressPercent}%</Text>
           </View>
 
-          <Pressable style={[styles.addRow, userShow && styles.addRowActive]} onPress={toggleInList}>
-            <Ionicons name={userShow ? "checkmark-circle" : "add-circle-outline"} size={20} color={userShow ? colors.green : colors.accent} />
-            <Text style={styles.addLabel}>{userShow ? t.showDetail.inMyList : t.showDetail.addToMyList}</Text>
-          </Pressable>
+          {/* Two compact pills side by side, same as a movie's "Add to
+              watchlist" / "Add to a room" (components/MovieDetailView.tsx). */}
+          <View style={styles.pillRow}>
+            <Pressable style={[styles.actionPill, userShow && styles.actionPillActive]} onPress={toggleInList} accessibilityRole="button">
+              <Ionicons
+                name={userShow ? "checkmark-circle" : "add"}
+                size={14}
+                color={userShow ? colors.green : colors.accentDark}
+              />
+              <Text style={[styles.actionPillText, userShow && { color: colors.text }]}>
+                {userShow ? t.showDetail.inMyList : t.showDetail.addToMyList}
+              </Text>
+            </Pressable>
+            <Pressable style={styles.actionPill} onPress={() => setAddToRoomOpen(true)} accessibilityRole="button">
+              <Ionicons name="people-outline" size={14} color={colors.accentDark} />
+              <Text style={styles.actionPillText}>{t.rooms.addToRoom}</Text>
+            </Pressable>
+          </View>
 
           {/* Shown right under the list toggle rather than tucked in the ⋯
               menu — someone rewatching one season shouldn't have to go
@@ -1223,6 +1239,16 @@ export default function ShowDetailScreen() {
               <Ionicons name="list-outline" size={20} color={colors.text} />
               <Text style={styles.menuItemText}>{t.showDetail.addToAList}</Text>
             </Pressable>
+            <Pressable
+              style={styles.menuItem}
+              onPress={() => {
+                setMenuOpen(false);
+                setAddToRoomOpen(true);
+              }}
+            >
+              <Ionicons name="people-outline" size={20} color={colors.text} />
+              <Text style={styles.menuItemText}>{t.rooms.addToRoom}</Text>
+            </Pressable>
             <Pressable style={styles.menuItem} onPress={handleRemoveFromList}>
               <Ionicons name="trash-outline" size={20} color={colors.red} />
               <Text style={[styles.menuItemText, { color: colors.red }]}>{t.showDetail.removeFromList}</Text>
@@ -1258,6 +1284,16 @@ export default function ShowDetailScreen() {
               style={styles.menuItem}
               onPress={() => {
                 setMenuOpen(false);
+                setAddToRoomOpen(true);
+              }}
+            >
+              <Ionicons name="people-outline" size={20} color={colors.text} />
+              <Text style={styles.menuItemText}>{t.rooms.addToRoom}</Text>
+            </Pressable>
+            <Pressable
+              style={styles.menuItem}
+              onPress={() => {
+                setMenuOpen(false);
                 setReporting(true);
               }}
             >
@@ -1273,6 +1309,7 @@ export default function ShowDetailScreen() {
         onClose={() => setReporting(false)}
         target={{ targetType: "show", targetTvmazeShowId: showId }}
       />
+      <AddToRoomSheet visible={addToRoomOpen} onClose={() => setAddToRoomOpen(false)} target={{ kind: "show", show }} />
 
       <ChoiceDialog
         visible={!!seasonPartialConfirm}
@@ -1619,18 +1656,23 @@ function createStyles(colors: Colors) {
   progressBarDropped: { backgroundColor: colors.red },
   progressBarPaused: { backgroundColor: colors.yellow },
   progressLabel: { fontSize: 12, fontWeight: "800", color: colors.textMuted, width: 36, textAlign: "right" },
-  addRow: {
+  pillRow: { flexDirection: "row", gap: 8, marginTop: 16 },
+  // Same box as <Pill size="md" tone="accent">, with an icon.
+  // Half the row each.
+  actionPill: {
+    flex: 1,
     flexDirection: "row",
     alignItems: "center",
-    gap: 10,
-    marginTop: 16,
-    paddingVertical: 12,
+    justifyContent: "center",
+    gap: 5,
+    paddingVertical: 6,
     paddingHorizontal: 14,
-    borderRadius: radius.md,
-    backgroundColor: colors.backgroundAlt,
+    borderRadius: radius.pill,
+    backgroundColor: colors.accentSoft,
   },
-  addRowActive: { backgroundColor: colors.accentSoft },
-  addLabel: { fontWeight: "700", fontSize: 13, color: colors.text },
+  // Already in my list: green instead of the accent, readable at a glance.
+  actionPillActive: { backgroundColor: colors.green + "26" },
+  actionPillText: { fontWeight: "800", fontSize: type.caption, color: colors.accentDark },
   rewatchCard: {
     flexDirection: "row",
     alignItems: "center",
