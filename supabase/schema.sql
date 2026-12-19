@@ -3301,3 +3301,79 @@ as $$
 $$;
 
 grant execute on function public.my_watched_episodes_for_shows(integer[]) to authenticated;
+
+
+-- ---------------------------------------------------------------------------
+-- v5.3.25 — A started show leaves "Want to watch".
+-- Marking an episode watched never moved a "Want to watch" show to
+-- "Watching" (the app now does it, see lib/userShows.ts), and neither did
+-- watching it with a room (below). Such shows were loaded last on the Shows
+-- tab, after every show being watched. The backfill moves the existing ones.
+-- ---------------------------------------------------------------------------
+create or replace function public.mark_episodes_watched_for_room(p_room_ids uuid[], p_target_user_ids uuid[], p_tvmaze_show_id integer, p_episodes jsonb)
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+begin
+  insert into public.room_watch_log (room_id, shared_by, content_type, tvmaze_show_id, tvmaze_episode_id, season, number)
+  select distinct rm1.room_id, auth.uid(), 'episode', p_tvmaze_show_id, (e->>'id')::int, (e->>'season')::int, (e->>'number')::int
+  from public.room_members rm1
+  join public.room_members rm2 on rm1.room_id = rm2.room_id
+  join public.rooms r on r.id = rm1.room_id
+  cross join jsonb_array_elements(p_episodes) as e
+  where rm1.user_id = auth.uid() and rm1.status = 'accepted' and rm2.status = 'accepted'
+    and rm1.room_id = any(p_room_ids)
+    and (r.expires_at is null or r.expires_at > now())
+    and rm2.user_id = any(p_target_user_ids) and rm2.user_id != auth.uid();
+
+  -- One write per (member, episode) even when several selected rooms share
+  -- the same member — otherwise a member in two of the rooms got +2.
+  insert into public.watched_episodes (user_id, tvmaze_show_id, tvmaze_episode_id, season, number, watched)
+  select distinct rm2.user_id, p_tvmaze_show_id, (e->>'id')::int, (e->>'season')::int, (e->>'number')::int, true
+  from public.room_members rm1
+  join public.room_members rm2 on rm1.room_id = rm2.room_id
+  join public.rooms r on r.id = rm1.room_id
+  cross join jsonb_array_elements(p_episodes) as e
+  where rm1.user_id = auth.uid() and rm1.status = 'accepted' and rm2.status = 'accepted'
+    and rm1.room_id = any(p_room_ids)
+    and (r.expires_at is null or r.expires_at > now())
+    and rm2.user_id = any(p_target_user_ids) and rm2.user_id != auth.uid()
+  on conflict (user_id, tvmaze_episode_id) do update
+    set times_watched = case
+          when not watched_episodes.watched then watched_episodes.times_watched
+          when watched_episodes.watched_at > now() - interval '12 hours' then watched_episodes.times_watched
+          else watched_episodes.times_watched + 1
+        end,
+        watched = true,
+        watched_at = now();
+
+  -- A member whose copy of the show is still "Want to watch" has now
+  -- started it — same rule as resumeIfNotActivelyWatching in
+  -- lib/userShows.ts. Paused/dropped/watched shows are left alone here: the
+  -- member didn't tap anything themselves.
+  update public.user_shows us
+  set status = 'watching'
+  where us.tvmaze_id = p_tvmaze_show_id
+    and us.status = 'want_to_watch'
+    and us.user_id in (
+      select rm2.user_id
+      from public.room_members rm1
+      join public.room_members rm2 on rm1.room_id = rm2.room_id
+      join public.rooms r on r.id = rm1.room_id
+      where rm1.user_id = auth.uid() and rm1.status = 'accepted' and rm2.status = 'accepted'
+        and rm1.room_id = any(p_room_ids)
+        and (r.expires_at is null or r.expires_at > now())
+        and rm2.user_id = any(p_target_user_ids) and rm2.user_id != auth.uid()
+    );
+end;
+$function$;
+
+update public.user_shows us
+set status = 'watching'
+where us.status = 'want_to_watch'
+  and exists (
+    select 1 from public.watched_episodes w
+    where w.user_id = us.user_id and w.tvmaze_show_id = us.tvmaze_id and w.watched
+  );

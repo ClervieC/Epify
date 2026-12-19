@@ -36,6 +36,41 @@ export async function loadMoviesSnapshot(): Promise<MoviesSnapshot | null> {
   }
 }
 
+// What the To Watch / Upcoming tabs need from TMDB for each movie — only the
+// release date and the poster — kept on the device in one entry, so the tabs
+// paint straight from here instead of re-reading hundreds of movie details
+// (one storage read each, then the network) every time they open. Not
+// user-specific: it's public TMDB data keyed by TMDB id.
+const RELEASE_INFO_KEY = "movies_release_info_v1";
+
+export interface MovieReleaseInfo {
+  release_date: string;
+  poster_path: string | null;
+}
+
+export interface ReleaseInfoStore {
+  // When the whole map was last checked against TMDB.
+  checkedAt: number;
+  byId: Record<number, MovieReleaseInfo>;
+}
+
+export async function loadReleaseInfo(): Promise<ReleaseInfoStore | null> {
+  try {
+    const raw = await storage.getItem(RELEASE_INFO_KEY);
+    return raw ? (JSON.parse(raw) as ReleaseInfoStore) : null;
+  } catch {
+    return null;
+  }
+}
+
+export async function saveReleaseInfo(store: ReleaseInfoStore): Promise<void> {
+  try {
+    await storage.setItem(RELEASE_INFO_KEY, JSON.stringify(store));
+  } catch {
+    // Best-effort, same as saveMoviesSnapshot.
+  }
+}
+
 // Called on sign-out (see context/AuthContext.tsx) — this key has no user id
 // in it, so without clearing it, signing into a different account on the
 // same device would briefly render the previous account's movies straight

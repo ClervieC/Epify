@@ -15,6 +15,18 @@ export const CHANGELOG: ChangelogEntry[] = [
   // Newest entry first — CHANGELOG[0] drives the version shown in Settings
   // (see the file-level comment above for everything else to keep in sync).
   {
+    version: "5.3.25",
+    date: "2026-12-19",
+    en: [
+      "Your To Watch and Upcoming movies now open instantly: release dates and posters are kept on your phone, so the list appears right away and only movies it doesn't know yet are fetched. It no longer goes back to loading every time you return to the tab.",
+      "A show you've started is no longer stuck in \"Want to watch\": marking an episode watched now moves it to Watching, so it shows up in Watch Next right away instead of loading last. Same when a room marks an episode for you, and shows already started have been fixed.",
+    ],
+    fr: [
+      "Tes films À voir et À venir s'ouvrent maintenant tout de suite : les dates de sortie et les affiches sont gardées sur ton téléphone, donc la liste s'affiche directement et seuls les films qu'il ne connaît pas encore sont récupérés. Elle ne recharge plus à chaque retour sur l'onglet.",
+      "Une série commencée ne reste plus bloquée en « À voir » : cocher un épisode la passe maintenant en « En cours », pour qu'elle apparaisse tout de suite dans À regarder ensuite au lieu de charger en dernier. Pareil quand une room coche un épisode pour toi, et les séries déjà commencées ont été corrigées.",
+    ],
+  },
+  {
     version: "5.3.24",
     date: "2026-12-01",
     en: [

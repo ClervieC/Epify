@@ -26,7 +26,14 @@ import {
   posterUrl,
   TMDBMovieDetails,
 } from "../../lib/tmdb";
-import { loadMoviesSnapshot, saveMoviesSnapshot } from "../../lib/moviesSnapshot";
+import {
+  loadMoviesSnapshot,
+  saveMoviesSnapshot,
+  loadReleaseInfo,
+  saveReleaseInfo,
+  MovieReleaseInfo,
+  ReleaseInfoStore,
+} from "../../lib/moviesSnapshot";
 import { diffDaysFromToday } from "../../lib/dates";
 import { MovieCard } from "../../components/MovieCard";
 import { EmptyState } from "../../components/EmptyState";
@@ -59,7 +66,12 @@ type Block =
   | { type: "row"; key: string; items: UserMovie[] };
 
 type MoviesTab = "list" | "toWatch" | "upcoming";
-type UpcomingEntry = { movie: UserMovie; tmdb: TMDBMovieDetails | null };
+type UpcomingEntry = { movie: UserMovie; tmdb: MovieReleaseInfo | null };
+
+// Release info kept on the device is rechecked against TMDB at most this
+// often (a release date rarely moves); a movie it doesn't know yet is always
+// fetched right away.
+const RELEASE_INFO_RECHECK_MS = 24 * 60 * 60 * 1000;
 
 // Mirrors app/(tabs)/profile.tsx's own reload throttle — this screen's
 // useFocusEffect fires on every return to the Movies tab, and reload() was
@@ -252,42 +264,77 @@ export default function MoviesScreen() {
   // (already released, or no TMDB match to check against), Upcoming is
   // strictly future-release titles with a countdown instead of a watched
   // checkmark (see UpcomingRow — there's nothing to mark watched yet).
-  // Cross-references TMDB for release dates — resets to null (not []) on
-  // every watchlist change so both tabs show a spinner instead of a flash of
-  // "empty" while this resolves. Gated on one of the two release-based tabs
-  // being active: without this, every watchlist change (i.e. every reload()
-  // on focus) redid this TMDB lookup pass and flashed a spinner even while
-  // the user was sitting on "list" and never opened either of the others —
-  // this defers the work until one of them is actually opened, at which
-  // point it fetches with whatever watchlist is current.
-  // Tracks which watchlist array reference this TMDB pass was last resolved
-  // for — since both release-based tabs now stay mounted (see the always-
-  // rendered panes below), switching back to one of them re-runs this
-  // effect (tab is still a dep, needed to defer the very first lookup until
-  // one of them is actually opened) but there's no reason to redo the whole
-  // lookup pass again when the watchlist itself hasn't actually changed
-  // since the last time it resolved.
+  // Release dates come from TMDB, kept on the device (see resolveList
+  // below). Only done once one of the two release-based tabs is opened.
+  // Release dates/posters for every movie, from the device first (see
+  // loadReleaseInfo in lib/moviesSnapshot.ts). A ref, not state: it's only
+  // read when building the lists, and the lists themselves are the state.
+  const releaseInfoRef = useRef<ReleaseInfoStore | null>(null);
+  const releaseInfoLoaded = useRef<Promise<void> | null>(null);
+  function ensureReleaseInfoLoaded() {
+    if (!releaseInfoLoaded.current) {
+      releaseInfoLoaded.current = loadReleaseInfo().then((store) => {
+        releaseInfoRef.current = store ?? { checkedAt: 0, byId: {} };
+      });
+    }
+    return releaseInfoLoaded.current;
+  }
+
+  function entriesFromLocal(list: UserMovie[]): UpcomingEntry[] {
+    const byId = releaseInfoRef.current?.byId ?? {};
+    return list.map((m) => ({ movie: m, tmdb: (m.tmdb_id && byId[m.tmdb_id]) || null }));
+  }
+
+  // Fetches TMDB details for `ids` (all of them, or only the unknown ones)
+  // and folds the release info into the device store.
+  async function refreshReleaseInfo(ids: number[], fullRecheck: boolean) {
+    if (ids.length === 0) return;
+    const details = await getMovieDetailsMany(ids).catch(() => new Map<number, TMDBMovieDetails>());
+    const store = releaseInfoRef.current ?? { checkedAt: 0, byId: {} };
+    const byId = { ...store.byId };
+    for (const [id, d] of details) byId[id] = { release_date: d.release_date, poster_path: d.poster_path };
+    releaseInfoRef.current = { checkedAt: fullRecheck ? Date.now() : store.checkedAt, byId };
+    saveReleaseInfo(releaseInfoRef.current);
+  }
+
+  // Shows what the device already knows right away, then fills in. The list
+  // is only cleared (skeleton) when nothing is known yet — a reload or a
+  // revalidation keeps the current list on screen instead of starting over.
+  async function resolveList(list: UserMovie[], apply: (entries: UpcomingEntry[]) => void, isActive: () => boolean) {
+    await ensureReleaseInfoLoaded();
+    if (!isActive()) return;
+    const known = releaseInfoRef.current!.byId;
+    const ids = [...new Set(list.map((m) => m.tmdb_id).filter((id): id is number => !!id))];
+    const unknown = ids.filter((id) => !known[id]);
+    if (unknown.length < ids.length || ids.length === 0) apply(entriesFromLocal(list));
+    if (unknown.length > 0) {
+      await refreshReleaseInfo(unknown, false);
+      if (!isActive()) return;
+      apply(entriesFromLocal(list));
+    }
+    if (Date.now() - (releaseInfoRef.current?.checkedAt ?? 0) > RELEASE_INFO_RECHECK_MS) {
+      await refreshReleaseInfo(ids, true);
+      if (!isActive()) return;
+      apply(entriesFromLocal(list));
+    }
+  }
+
   const resolvedForWatchlistRef = useRef<UserMovie[] | null>(null);
   useEffect(() => {
     if (tab !== "toWatch" && tab !== "upcoming") return;
     if (resolvedForWatchlistRef.current === watchlist) return;
     resolvedForWatchlistRef.current = watchlist;
     let active = true;
-    setResolvedWatchlist(null);
-    resolveEntries(watchlist).then((results) => {
-      if (!active) return;
-      setResolvedWatchlist(results);
-    });
+    resolveList(watchlist, setResolvedWatchlist, () => active);
     return () => {
       active = false;
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [watchlist, tab]);
 
-  // Same TMDB resolution pass as resolvedWatchlist above, but for the
-  // watched list — the Upcoming calendar (see upcomingCalendarItems below)
-  // shows movies from all 3 lists (Ma liste/To Watch/Upcoming), not just
-  // future releases, so a watched movie needs its release date resolved
-  // too to land on the right day.
+  // Same pass for the watched list — the Upcoming calendar (see
+  // upcomingCalendarItems below) shows movies from all 3 lists, so a
+  // watched movie needs its release date too to land on the right day.
   const [resolvedMovies, setResolvedMovies] = useState<UpcomingEntry[] | null>(null);
   const resolvedForMoviesRef = useRef<UserMovie[] | null>(null);
   useEffect(() => {
@@ -295,13 +342,11 @@ export default function MoviesScreen() {
     if (resolvedForMoviesRef.current === movies) return;
     resolvedForMoviesRef.current = movies;
     let active = true;
-    resolveEntries(movies).then((results) => {
-      if (!active) return;
-      setResolvedMovies(results);
-    });
+    resolveList(movies, setResolvedMovies, () => active);
     return () => {
       active = false;
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [movies, tab]);
 
   function isFutureRelease(entry: UpcomingEntry) {
@@ -757,12 +802,6 @@ export default function MoviesScreen() {
 // cache in one batch first, TMDB only for what isn't there (see
 // getMovieDetailsMany). A movie that can't be resolved keeps tmdb: null and
 // lands in To Watch, same as one with no tmdb_id at all.
-async function resolveEntries(list: UserMovie[]): Promise<UpcomingEntry[]> {
-  const ids = list.map((m) => m.tmdb_id).filter((id): id is number => !!id);
-  const details = await getMovieDetailsMany(ids).catch(() => new Map<number, TMDBMovieDetails>());
-  return list.map((m) => ({ movie: m, tmdb: (m.tmdb_id && details.get(m.tmdb_id)) || null }));
-}
-
 type MoviesStyles = ReturnType<typeof createStyles>;
 
 function UpcomingRow({

@@ -39,7 +39,12 @@ export function getUserShowsVersion() {
 // that's already watching/want_to_watch, or not tracked at all. Best-effort:
 // never throws, since this is a side effect of the real action (mark
 // watched/unwatched, add to list), not the action itself.
-async function resumeIfNotActivelyWatching(tvmazeId: number) {
+//
+// markedWatched: an episode was just marked watched, which also means a
+// "Want to watch" show has been started — otherwise it stayed in that status
+// for good and was loaded last on the Shows tab, after every show being
+// watched. Not for unwatching or adding to a list, which don't start a show.
+async function resumeIfNotActivelyWatching(tvmazeId: number, markedWatched = false) {
   const userId = await getCurrentUserId();
   if (!userId) return;
   try {
@@ -48,7 +53,7 @@ async function resumeIfNotActivelyWatching(tvmazeId: number) {
       .update({ status: "watching" })
       .eq("user_id", userId)
       .eq("tvmaze_id", tvmazeId)
-      .in("status", ["paused", "dropped", "watched"]);
+      .in("status", markedWatched ? ["paused", "dropped", "watched", "want_to_watch"] : ["paused", "dropped", "watched"]);
   } catch {
     // Best-effort — see comment above.
   }
@@ -605,7 +610,7 @@ export async function setEpisodeWatched(params: {
   // comment on this same pattern in the unwatch branch above. This one
   // doesn't need the upsert's own result (just the show id, already in
   // hand), so there's no reason to wait for it first.
-  const resumePromise = resumeIfNotActivelyWatching(params.tvmaze_show_id);
+  const resumePromise = resumeIfNotActivelyWatching(params.tvmaze_show_id, true);
   const { data, error } = await supabase
     .from("watched_episodes")
     .upsert(
@@ -642,7 +647,7 @@ export async function setEpisodesWatched(
 
   // See the identical comment on this same pattern in setEpisodeWatched
   // above — fired alongside the upsert, not after it.
-  const resumePromise = resumeIfNotActivelyWatching(showId);
+  const resumePromise = resumeIfNotActivelyWatching(showId, true);
   const { data, error } = await supabase
     .from("watched_episodes")
     .upsert(
